@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- a speech bubble (your pal) with a spark inside (the assistant); kept inside the 66dp safe circle -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M41.3,64.7A18,18 0 1,0 37.1,58.2L33,70Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M54,42.5L56.4,49.6L63.5,52L56.4,54.4L54,61.5L51.6,54.4L44.5,52L51.6,49.6Z" />
+</vector>

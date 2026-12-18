@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MoodFace (ui/components/MoodScale.kt) for widgets, which cannot draw it themselves: keep the two alike -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="30" android:viewportHeight="30">
+    <path android:pathData="M0,15a15,15 0 1,0 30,0a15,15 0 1,0 -30,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="15" android:centerY="15" android:gradientRadius="15">
+                <item android:offset="0" android:color="#FF7FEBA0" />
+                <item android:offset="0.55" android:color="#D97FEBA0" />
+                <item android:offset="1" android:color="#007FEBA0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M10.5,14.6Q15,21.8 19.5,14.6" android:strokeColor="#FF1B1B1B" android:strokeWidth="1.8" android:strokeLineCap="round" />
+</vector>

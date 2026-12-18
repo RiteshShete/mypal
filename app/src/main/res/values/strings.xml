@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">myPal</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_about">Your top tasks and progress. Tick or add one.</string>
+    <string name="widget_capture">Quick capture</string>
+    <string name="widget_capture_about">Speak, add a task, save a link or ask.</string>
+    <string name="widget_mood">Mood</string>
+    <string name="widget_mood_about">Check in with two taps.</string>
+    <string name="widget_workout">Workout</string>
+    <string name="widget_workout_about">Start, finish and see your week.</string>
+</resources>

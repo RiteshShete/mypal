@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the same exclusion, see data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="database" path="app.db" />
+    <exclude domain="database" path="app.db-wal" />
+    <exclude domain="database" path="app.db-shm" />
+</full-backup-content>
