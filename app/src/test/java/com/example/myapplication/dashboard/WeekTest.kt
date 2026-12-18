@@ -52,4 +52,27 @@ class WeekTest {
         assertTrue(dayAgenda("2026-12-19", emptyList(), emptyList(), listOf(com.example.myapplication.data.WorkoutSlotEntity(4, 600)), emptyList(), true, utc).isEmpty)
         assertTrue(dayAgenda("2026-12-17", emptyList(), emptyList(), listOf(com.example.myapplication.data.WorkoutSlotEntity(4, 600)), emptyList(), false, utc).isEmpty) // reminders off
     }
+
+    @Test fun isoWeekNumbersAcrossTheYearEnd() {
+        assertEquals(51, isoWeekOf("2026-12-18")); assertEquals(53, isoWeekOf("2027-01-01")) // 2026 has 53 weeks
+        assertEquals(1, isoWeekOf("2027-01-04")); assertEquals(1, isoWeekOf("2024-12-30"))
+    }
+
+    @Test fun topThreeAreYourChoiceElseASuggestion() {
+        val a = todo("a", ms(18)); val b = todo("b", ms(18)); val c = todo("c", ms(18)); val d = todo("d", ms(18)); val done = todo("done", ms(18), done = true)
+        assertEquals(listOf("a", "b", "c") to true, todayPriorities(emptyList(), listOf(a, b, c, d), listOf(a, b, c, d)).let { it.first.map { t -> t.id } to it.second })
+        assertEquals(listOf("done", "d") to false, todayPriorities(listOf("done", "gone", "d"), listOf(a, d, done), listOf(a, d)).let { it.first.map { t -> t.id } to it.second })
+    }
+
+    @Test fun upNextMergesRemindersAndEventsWithoutRepeats() {
+        val now = ms(18, 10)
+        fun rem(id: String, at: Long, res: String? = null, fired: Long? = null) = com.example.myapplication.data.ReminderEntity(id, res, null, "event_start", id, null, at, true, fired, 1)
+        val timed = ev("talk", "2026-12-18").copy(startTime = "15:00")
+        val items = upNext(
+            listOf(rem("soon", ms(18, 12), res = "covered"), rem("fired", ms(18, 11), fired = 1), rem("nextWeek", ms(25, 9)), rem("past", ms(18, 9))),
+            listOf("Talk" to timed, "Covered" to ev("covered", "2026-12-18"), "AllDay" to ev("allday", "2026-12-19"), "Over" to ev("over", "2026-12-18").copy(startTime = "08:00"),
+                "Off" to ev("off", "2026-12-18", flag = "cancelled")), now, utc, limit = 5)
+        assertEquals(listOf("soon", "Talk", "AllDay"), items.map { it.title })
+        assertTrue(items.last().allDay)
+    }
 }

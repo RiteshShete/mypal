@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,6 +168,18 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var selectedDay by rememberSaveable { mutableStateOf(todayIso) }
     var openTask by remember { mutableStateOf<com.example.myapplication.data.TodoEntity?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    var chosen by remember(todayIso) { mutableStateOf(com.example.myapplication.profile.Prefs.priorities(ctx, todayIso)) }
+    val (top3, suggested) = remember(chosen, todos, todayTodos) { com.example.myapplication.dashboard.todayPriorities(chosen, todos, todayTodos) }
+    val topIds = top3.map { it.id }.toSet()
+    val doneToday = remember(todos, todayIso) { com.example.myapplication.mood.dayProgress(todos, todayIso, todayIso).done.sortedByDescending { it.completedAt } }
+    val rhythm = db.rhythm()
+    val todayBlocks by remember(todayIso) { rhythm.observeBlocks(todayIso, com.example.myapplication.dashboard.plusDays(todayIso, -1)) }.collectAsState(initial = emptyList())
+    val planned = remember(todayBlocks) { todayBlocks.filter { it.date == todayIso && it.linkType == com.example.myapplication.rhythm.LINK_TODO }.mapNotNull { b -> b.linkId?.let { it to b.startMin } }.toMap() }
+    val upcoming = remember(taskReminders, allItems, events, now / 60_000) {
+        val byId = allItems.filter { !it.isDismissed && it.deletedAt == null }.associateBy { it.id }
+        com.example.myapplication.dashboard.upNext(taskReminders, events.mapNotNull { e -> byId[e.resourceId]?.let { eventTitle(it, e) to e } }, now)
+    }
     // A new day began (or the clock or zone changed) while the app was in memory: if today was selected, it still is.
     var lastToday by rememberSaveable { mutableStateOf(todayIso) }
     androidx.compose.runtime.LaunchedEffect(todayIso) { if (lastToday != todayIso) { if (selectedDay == lastToday) { selectedDay = todayIso; weekOffset = 0 }; lastToday = todayIso } }
@@ -180,8 +193,9 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (name.isEmpty()) "$hello!" else "$hello, $name", color = p.ink, style = MaterialTheme.typography.headlineMedium)
-                    Text(goal.ifEmpty { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(java.util.Date(now)) },
-                        color = p.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(java.util.Date(now)) + " · Week ${com.example.myapplication.dashboard.isoWeekOf(todayIso)}",
+                        color = p.muted, style = MaterialTheme.typography.bodyMedium)
+                    if (goal.isNotEmpty()) Text(goal, color = p.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onOpenReminders) { Icon(AppIcons.Notifications, "Reminders", tint = p.ink) }
                 ProfileButton(onOpenProfile)
@@ -211,6 +225,24 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
                 TodaySuggestion(moods, todos, wSlots, wSessions, taskReminders, onOpenWorkouts)
             }
         }
+        // the three that matter, then what's coming: both only for today, and only when there is something to show
+        if (selectedDay == todayIso && top3.isNotEmpty()) item {
+            Column(Modifier.fillMaxWidth().clip(CardShape).background(p.card).padding(vertical = 8.dp)) {
+                TodayPrioritiesBlock(top3, suggested, planned, remindIds, now, onChoose = { choosing = true },
+                    onToggle = { t, on -> io { com.example.myapplication.todo.setTodoDone(ctx, t.id, on) } }, onOpen = { openTask = it },
+                    onPlan = { t -> planTask(ctx, t, now, todayIso) })
+            }
+        }
+        if (selectedDay == todayIso && upcoming.isNotEmpty()) item {
+            UpNextBlock(upcoming, now, p, onOpen = { u ->
+                when {
+                    u.taskId != null -> todos.firstOrNull { it.id == u.taskId }?.let { openTask = it } ?: onOpenReminders()
+                    u.resourceId != null && u.resourceId in eventIds -> onOpenEvent(u.resourceId)
+                    u.resourceId != null -> onOpenResource(u.resourceId)
+                    else -> onOpenReminders()
+                }
+            }, onAll = onOpenReminders)
+        }
         // Life Rhythm: the plan for the selected day next to what actually happened, with what the day already holds
         item {
             val live = remember(allItems) { allItems.filter { !it.isDismissed && it.deletedAt == null }.map { it.id }.toSet() }
@@ -219,7 +251,9 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
         // tasks due today, overdue or pinned: completable in place
         item {
             Column(Modifier.fillMaxWidth().clip(CardShape).background(p.card).padding(vertical = 8.dp)) {
-                TodayTasksBlock(todayTodos, com.example.myapplication.mood.dayProgress(todos, todayIso, todayIso).done.size, remindIds, now, onAdd = { addingTask = true }, onOpenAll = onOpenTasks,
+                // the top 3 are shown above, so they aren't listed twice; the ring still counts the whole day
+                TodayTasksBlock(todayTodos.filter { it.id !in topIds }, doneToday.filter { it.id !in topIds }, doneToday.size to (doneToday.size + todayTodos.size), remindIds, now,
+                    onAdd = { addingTask = true }, onOpenAll = onOpenTasks,
                     onToggle = { t, on -> io { com.example.myapplication.todo.setTodoDone(ctx, t.id, on) } }, onOpen = { openTask = it })
             }
         }
@@ -279,9 +313,48 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
             }
         }
     }
+    if (choosing) ChoosePrioritiesDialog(com.example.myapplication.todo.pendingSorted(todos, now).take(40), chosen,
+        onSave = { ids -> com.example.myapplication.profile.Prefs.setPriorities(ctx, todayIso, ids); chosen = ids; choosing = false }, onDismiss = { choosing = false })
     if (addingTask) TaskEditorSheet(null, false) { addingTask = false }
     draftTask?.let { d -> TaskEditorSheet(d, false) { draftTask = null } }
     openTask?.let { t -> TaskEditorSheet(t, t.id in remindIds, onDelete = { io { com.example.myapplication.todo.deleteTodo(ctx, t.id) } }, onDismiss = { openTask = null }) }
+}
+
+/**
+ * Gives a task an hour in today's plan, linked to it, so starting and finishing it there can tick it off. It starts at the task's own
+ * time if that is still ahead, otherwise at the next quarter hour; it can be moved in Your day like any block.
+ */
+private fun planTask(ctx: android.content.Context, t: com.example.myapplication.data.TodoEntity, now: Long, todayIso: String) {
+    val nowMin = com.example.myapplication.mood.minuteOfDay(now)
+    val own = t.dueAt?.takeIf { t.dueHasTime && it > now && com.example.myapplication.events.isoDay(it) == todayIso }?.let { com.example.myapplication.mood.minuteOfDay(it) }
+    val start = (own ?: ((nowMin + 29) / 15 * 15)).coerceAtMost(23 * 60)
+    val b = com.example.myapplication.data.TimeBlockEntity(java.util.UUID.randomUUID().toString(), todayIso, start, start + 60, t.title, com.example.myapplication.rhythm.CAT_TASK,
+        com.example.myapplication.rhythm.LINK_TODO, t.id, t.title, null, null, now, now)
+    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { com.example.myapplication.rhythm.saveBlock(ctx, b) }
+    android.widget.Toast.makeText(ctx, "Planned for ${timeLabel(start)} in Your day. Tap it there to move it.", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/** Reminders about to fire and events today or tomorrow, at most three; hidden when there are none. */
+@Composable
+private fun UpNextBlock(items: List<com.example.myapplication.dashboard.UpNext>, now: Long, p: TodayPalette, onOpen: (com.example.myapplication.dashboard.UpNext) -> Unit, onAll: () -> Unit) {
+    val today = com.example.myapplication.events.isoDay(now)
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(p.card).padding(vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Up next", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = p.ink)
+            TextButton(onClick = onAll) { Text("All reminders") }
+        }
+        items.forEach { u ->
+            val sameDay = com.example.myapplication.events.isoDay(u.at) == today
+            val time = if (u.allDay) (if (sameDay) "Today" else "Tomorrow") else (if (sameDay) "" else "Tomorrow\n") + timeLabel(com.example.myapplication.mood.minuteOfDay(u.at))
+            Row(Modifier.fillMaxWidth().clickable { onOpen(u) }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(time, Modifier.requiredWidth(72.dp), style = MaterialTheme.typography.labelSmall, color = p.muted)
+                Column(Modifier.weight(1f)) {
+                    Text(u.title, style = MaterialTheme.typography.bodyLarge, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(u.what, style = MaterialTheme.typography.bodySmall, color = p.muted)
+                }
+            }
+        }
+    }
 }
 
 /** "Why this" under a suggestion: small, muted, at most two lines. */

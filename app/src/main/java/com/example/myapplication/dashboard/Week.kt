@@ -49,3 +49,51 @@ fun dayAgenda(iso: String, todos: List<TodoEntity>, rows: List<Pair<ResourceEnti
     val minutes = if (status == null && workoutOn) slots.firstOrNull { it.dayOfWeek == isoDowOf(iso) }?.minutes else null
     return DayAgenda(tasks, events, status, minutes)
 }
+
+/** ISO 8601 week number: weeks start on Monday, and week 1 is the one holding the year's first Thursday. */
+fun isoWeekOf(iso: String): Int {
+    val (y, m, d) = iso.split('-').map { it.toInt() }
+    return java.util.GregorianCalendar().apply { firstDayOfWeek = java.util.Calendar.MONDAY; minimalDaysInFirstWeek = 4; clear(); set(y, m - 1, d) }.get(java.util.Calendar.WEEK_OF_YEAR)
+}
+
+/**
+ * Today's three: the tasks you chose (finished ones stay, so a tick can be undone there), or else the first three open tasks for today,
+ * marked as a suggestion. [chosen] ids of deleted tasks are skipped.
+ */
+fun todayPriorities(chosen: List<String>, all: List<TodoEntity>, forToday: List<TodoEntity>): Pair<List<TodoEntity>, Boolean> {
+    val byId = all.associateBy { it.id }
+    val picked = chosen.mapNotNull { byId[it] }.take(3)
+    return if (picked.isNotEmpty()) picked to false else forToday.take(3) to true
+}
+
+/** Something coming up: a reminder about to fire, or an event today or tomorrow. [allDay]: an event without a start time. */
+data class UpNext(val at: Long, val allDay: Boolean, val title: String, val what: String, val taskId: String?, val resourceId: String?)
+
+private fun reminderWhat(kind: String) = when (kind) {
+    com.example.myapplication.reminders.KIND_TODO -> "Task reminder"; com.example.myapplication.reminders.KIND_WORKOUT -> "Workout"
+    com.example.myapplication.reminders.KIND_CHECKIN -> "Check-in"; com.example.myapplication.reminders.KIND_EVENT_START -> "Event"
+    com.example.myapplication.reminders.KIND_EVENT_REG -> "Registration"; com.example.myapplication.reminders.KIND_LEARNING -> "Learning"
+    com.example.myapplication.reminders.KIND_FOLLOW_UP -> "Follow-up"; com.example.myapplication.reminders.KIND_SUMMARY -> "Daily summary"
+    else -> "Reminder"
+}
+
+/**
+ * The next [limit] things in the coming 24 hours: reminders still to fire, and today's or tomorrow's events that have no reminder of
+ * their own (so an event never shows twice). Timed events already started are left out; all-day ones stay for the day.
+ */
+fun upNext(reminders: List<com.example.myapplication.data.ReminderEntity>, events: List<Pair<String, EventEntity>>, now: Long,
+           zone: TimeZone = TimeZone.getDefault(), limit: Int = 3): List<UpNext> {
+    val soon = reminders.filter { it.enabled && it.firedAt == null && it.fireAt >= now && it.fireAt < now + 86_400_000L && it.kind != com.example.myapplication.reminders.KIND_TEST }
+        .map { UpNext(it.fireAt, false, it.title, reminderWhat(it.kind), it.taskId, it.resourceId) }
+    val covered = soon.mapNotNull { it.resourceId }.toSet()
+    val today = isoDay(now, zone); val days = setOf(today, plusDays(today, 1))
+    val evs = events.filter { (_, e) -> e.startDate in days && e.resourceId !in covered && e.statusFlag != "cancelled" && e.attendance != "not_attending" }
+        .mapNotNull { (title, e) ->
+            val timed = e.startTime?.let { com.example.myapplication.reminders.anchorMillis(e.startDate!!, it, com.example.myapplication.events.eventZone(e) ?: zone) }
+            when {
+                timed != null -> timed.takeIf { it >= now }?.let { UpNext(it, false, title, "Event", null, e.resourceId) }
+                else -> com.example.myapplication.reminders.anchorMillis(e.startDate!!, null, zone)?.let { UpNext(it, true, title, "Event", null, e.resourceId) }
+            }
+        }
+    return (soon + evs).sortedBy { it.at }.take(limit)
+}

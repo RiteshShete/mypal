@@ -313,21 +313,66 @@ fun TaskEditorSheet(initial: TodoEntity?, hadReminder: Boolean, onDelete: (() ->
 
 /** Today's task block: overdue, due today and pinned tasks, each completable in place. */
 @Composable
-internal fun TodayTasksBlock(todos: List<TodoEntity>, doneToday: Int, remindIds: Set<String>, now: Long, onAdd: () -> Unit, onOpenAll: () -> Unit, onToggle: (TodoEntity, Boolean) -> Unit, onOpen: (TodoEntity) -> Unit) {
+internal fun TodayTasksBlock(todos: List<TodoEntity>, done: List<TodoEntity>, progress: Pair<Int, Int>, remindIds: Set<String>, now: Long, onAdd: () -> Unit, onOpenAll: () -> Unit, onToggle: (TodoEntity, Boolean) -> Unit, onOpen: (TodoEntity) -> Unit) {
     val c = AppTheme.colors
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text("Tasks", Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            val total = doneToday + todos.size
+            val (doneToday, total) = progress
             if (total > 0) com.example.myapplication.ui.components.LevelRing(doneToday / total.toFloat(), Modifier.clearAndSetSemantics { contentDescription = "$doneToday of $total done" }, size = 40.dp, stroke = 4.dp) {
                 Text("$doneToday/$total", style = MaterialTheme.typography.bodySmall, color = c.textPrimary)
             }
             TextButton(onClick = onAdd) { Icon(AppIcons.Add, null, Modifier.size(18.dp)); Text(" Add") }
         }
-        if (todos.isEmpty()) Text("Nothing due today. Add a task, or tap the mic and say it.", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        if (todos.isEmpty() && done.isEmpty()) Text("Nothing due today. Add a task, or tap the mic and say it.", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
         todos.take(5).forEach { t -> TodoRow(t, now, t.id in remindIds, { on -> onToggle(t, on) }, { onOpen(t) }) }
+        // finished today stay here, struck through, so a tick can be undone where it was made
+        done.take(3).forEach { t -> TodoRow(t, now, false, { on -> onToggle(t, on) }, { onOpen(t) }) }
         TextButton(onClick = onOpenAll, Modifier.padding(horizontal = Spacing.sm)) { Text(if (todos.size > 5) "View all tasks (${todos.size - 5} more today)" else "View all tasks") }
     }
+}
+
+/**
+ * Today's three. Chosen ones stay after they're done (struck through, so a tick can be undone); [suggested] means nothing was chosen
+ * and these are just the first open tasks. [planned]: task id to the start of its time block today.
+ */
+@Composable
+internal fun TodayPrioritiesBlock(items: List<TodoEntity>, suggested: Boolean, planned: Map<String, Int>, remindIds: Set<String>, now: Long,
+                                  onChoose: () -> Unit, onToggle: (TodoEntity, Boolean) -> Unit, onOpen: (TodoEntity) -> Unit, onPlan: (TodoEntity) -> Unit) {
+    val c = AppTheme.colors
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text("Top 3 today", Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            TextButton(onClick = onChoose) { Text(if (suggested) "Choose" else "Change") }
+        }
+        if (suggested) Text("Suggested from your tasks. Choose the three that matter most.", Modifier.padding(horizontal = Spacing.lg), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        items.forEach { t ->
+            TodoRow(t, now, t.id in remindIds, { on -> onToggle(t, on) }, { onOpen(t) }) {
+                if (t.completedAt == null) planned[t.id]?.let { Text("Planned ${timeLabel(it)}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
+                    ?: IconButton(onClick = { onPlan(t) }) { Icon(AppIcons.Schedule, "Plan time for ${t.title}", tint = c.textSecondary) }
+            }
+        }
+    }
+}
+
+/** Pick up to three open tasks; nothing is preselected unless already chosen. Clearing goes back to the suggestion. */
+@Composable
+internal fun ChoosePrioritiesDialog(open: List<TodoEntity>, chosen: List<String>, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var picked by remember { mutableStateOf(chosen.filter { id -> open.any { it.id == id } }) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, title = { Text("Today's top 3") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (open.isEmpty()) Text("No open tasks yet. Add one first.")
+            open.forEach { t ->
+                val on = t.id in picked
+                Row(Modifier.fillMaxWidth().clickable(enabled = on || picked.size < 3) { picked = if (on) picked - t.id else picked + t.id },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(on, null, enabled = on || picked.size < 3)
+                    Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { onSave(picked) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { onSave(emptyList()) }) { Text("Clear") } })
 }
 
 /** Tappable group header with a chevron, like the Morning / Workload groups of a day planner. */

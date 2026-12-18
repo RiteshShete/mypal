@@ -15,6 +15,11 @@ object Prefs {
 
     /** How many suggestions Today shows. */
     fun pickLimit(ctx: Context) = sp(ctx).getInt("pick_limit", MAX_TODAY).coerceIn(1, 5)
+
+    /** The tasks chosen as today's three, as "date|id,id,id": a new day starts empty, so yesterday's choice never lingers. */
+    fun priorities(ctx: Context, date: String): List<String> =
+        (sp(ctx).getString("priorities", "") ?: "").split('|').takeIf { it.size == 2 && it[0] == date }?.get(1)?.split(',')?.filter { it.isNotEmpty() } ?: emptyList()
+    fun setPriorities(ctx: Context, date: String, ids: List<String>) = sp(ctx).edit().putString("priorities", "$date|${ids.take(3).joinToString(",")}").apply()
     fun setPickLimit(ctx: Context, n: Int) = sp(ctx).edit().putInt("pick_limit", n.coerceIn(1, 5)).apply()
 
     /** Per notification channel ("events", "learning"); off means the reminder is consumed silently. */
