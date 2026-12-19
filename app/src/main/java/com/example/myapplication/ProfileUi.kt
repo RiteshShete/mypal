@@ -341,14 +341,38 @@ private fun AppSettings() {
     val ctx = LocalContext.current
     var dev by remember { mutableStateOf(Prefs.devTools(ctx)) }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var ready by remember { mutableStateOf(SpikeModel.isReady(ctx)) }
+    var importing by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importing = true; problem = null
+        scope.launch {
+            problem = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SpikeModel.import(ctx, uri) }
+            ready = SpikeModel.isReady(ctx); importing = false
+        }
+    }
     SettingsGroup {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("On-device AI model", style = MaterialTheme.typography.bodyLarge, color = AppTheme.colors.textPrimary)
-            Text(if (SpikeModel.isReady(ctx)) "Ready. Summaries and chat run on this phone." else "Not installed. Saved items are kept but not summarised until it is.",
+            Text(when { importing -> "Importing and checking the file. This takes a minute."; ready -> "Ready. Summaries and chat run on this phone."
+                else -> "Not installed. Saved items are kept but not summarised until it is." },
                 style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
+            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (!ready) {
+                Text("Download ${SpikeModel.NAME} (584 MB) from Hugging Face (free account, accept the Gemma licence), then import it here.",
+                    style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SpikeModel.PAGE))) }
+                    }) { Text("Get the model") }
+                    androidx.compose.material3.TextButton(enabled = !importing, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Import model file") }
+                }
+            }
         }
         SettingsDivider()
-        SwitchRow("Developer tools", dev, { dev = it; Prefs.setDevTools(ctx, it) }, "Model download and benchmark")
+        SwitchRow("Developer tools", dev, { dev = it; Prefs.setDevTools(ctx, it) }, "Model benchmark")
     }
     if (dev) SettingsGroup { SpikeScreen() }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

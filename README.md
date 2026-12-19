@@ -1,6 +1,27 @@
 # myPal
 
+[![Android CI](https://github.com/RiteshShete/mypal/actions/workflows/android.yml/badge.svg)](https://github.com/RiteshShete/mypal/actions/workflows/android.yml)
+[![Latest release](https://img.shields.io/github/v/release/RiteshShete/mypal)](https://github.com/RiteshShete/mypal/releases/latest)
+![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84)
+
 A personal assistant for Android that keeps your day, tasks, habits and learning in one place, and runs its AI **on the phone**. Your tasks, moods and activity history are stored locally and are never sent to an external AI service.
+
+## Download and install
+
+1. Download **`mypal-1.0.0.apk`** from the [latest release](https://github.com/RiteshShete/mypal/releases/latest) on your phone.
+2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
+3. Open myPal. Everything works straight away except the AI features (summaries and Ask), which need the model below.
+
+### Add the AI model (optional, 584 MB)
+
+The model is Google's **Gemma 3 1B**, which runs entirely on the phone. Its licence requires each user to accept it, so myPal can't ship it inside the app.
+
+1. Open the [model page on Hugging Face](https://huggingface.co/litert-community/Gemma3-1B-IT), sign in (a free account), and accept the Gemma licence.
+2. Download **`Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm`** from the *Files* tab: [direct link](https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm?download=true) (works once you've accepted the licence).
+3. In myPal, go to **Profile → App settings → Import model file** and pick the downloaded file. The app checks the file's size and checksum before using it.
+4. When it says **Ready**, you can delete the downloaded copy to free space.
+
+A phone with 4 GB of RAM or more is recommended for the AI features.
 
 ## Features
 
@@ -82,33 +103,38 @@ Widgets follow light and dark mode and resize. They update when you act in the a
 - jsoup (link previews)
 - minSdk 24, targetSdk 37, Java 11
 
-## Setup
+## Building from source
 
 ### Requirements
-- A recent Android Studio, with Android SDK 37 installed.
+- A recent Android Studio (JDK 17 or newer), with Android SDK 37 installed.
 - An Android phone or emulator running Android 7.0 (API 24) or later.
 - For the AI features: about 600 MB free on the phone. A real device with 4 GB+ RAM is recommended; an emulator works, but slowly.
 
 ### Build and run
 ```bash
-git clone <this-repo-url>
-cd MyApplication
+git clone https://github.com/RiteshShete/mypal.git
+cd mypal
 ./gradlew installDebug        # Windows: gradlew.bat installDebug
 ```
-Or open the folder in Android Studio and press **Run**.
+Or open the folder in Android Studio and press **Run**. The app ID is `com.riteshshete.mypal`.
 
-### Install the on-device model (optional)
-Without the model, everything works except AI summaries and Ask. To enable them:
+To add the model to a development build, use **Import model file** as above, or push it with adb:
+```bash
+adb push Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm /data/local/tmp/
+adb shell run-as com.riteshshete.mypal mkdir -p files/models
+adb shell run-as com.riteshshete.mypal cp /data/local/tmp/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm files/models/
+adb shell rm /data/local/tmp/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm
+```
 
-1. Download `Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm` from the `litert-community/Gemma3-1B-IT` repository on Hugging Face. You need to accept the Gemma licence there first.
-2. Copy it into the app's private storage. With a **debug** build installed:
-   ```bash
-   adb push Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm /data/local/tmp/
-   adb shell run-as com.example.myapplication mkdir -p files/models
-   adb shell run-as com.example.myapplication cp /data/local/tmp/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm files/models/
-   adb shell rm /data/local/tmp/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm
-   ```
-3. Open **Profile**. The AI section should say "Ready". The app checks the file size (584,417,280 bytes).
+### Release builds
+`./gradlew assembleRelease` signs the APK only when these are set in your **user** Gradle properties (`~/.gradle/gradle.properties`), never in the repo:
+```properties
+MYPAL_KEYSTORE=/path/to/release.jks
+MYPAL_KEYSTORE_PASSWORD=...
+MYPAL_KEY_ALIAS=...
+MYPAL_KEY_PASSWORD=...
+```
+Without them, the release build is produced unsigned.
 
 ### Permissions the app asks for
 | Permission | Why |
@@ -123,6 +149,7 @@ Without the model, everything works except AI summaries and Ask. To enable them:
 ./gradlew testDebugUnitTest            # unit tests (rules, scheduling, widgets data, voice parsing, insights)
 ./gradlew connectedDebugAndroidTest    # database migrations and DAO tests; needs a device or emulator
 ```
+GitHub Actions runs the unit tests and a debug build on every push to `main` and on every pull request.
 
 ## Project layout
 ```
@@ -142,12 +169,22 @@ app/src/main/java/com/example/myapplication/
   voice/        voice command parsing and planning
   widgets/      Glance home-screen widgets
   workout/      workouts
-docs/           device benchmark, font licences
+app/schemas/    exported Room database schemas (used by migration tests)
+docs/           design notes, reports, benchmark, font licences
+.github/        CI workflow, issue and pull-request templates
 ```
 
-## Further reading
-- `PRODUCT_CONTEXT_AND_RESEARCH.md`: product context
-- `ANDROID_AI_LEARNING_ASSISTANT_IMPLEMENTATION_PLAN.md`: original plan
-- `IMPLEMENTATION_REPORT.md`: Life Rhythm, widgets and regression test report
-- `docs/DEVICE_MODEL_BENCHMARK.md`: on-device model performance
-- `docs/FONT_LICENSES.md`: bundled fonts
+## Documentation
+- [CHANGELOG](CHANGELOG.md): what changed in each release
+- [CONTRIBUTING](CONTRIBUTING.md): how to report issues and work on the code
+- [SECURITY](SECURITY.md): how to report a security problem privately
+- [Product context and research](docs/PRODUCT_CONTEXT_AND_RESEARCH.md)
+- [Original implementation plan](docs/ANDROID_AI_LEARNING_ASSISTANT_IMPLEMENTATION_PLAN.md)
+- [Implementation and regression test report](docs/IMPLEMENTATION_REPORT.md)
+- [On-device model benchmark](docs/DEVICE_MODEL_BENCHMARK.md)
+- [Font licences](docs/FONT_LICENSES.md)
+
+## Licence
+Copyright © 2026 Ritesh Shete. All rights reserved.
+
+The source is public for reference. No licence is granted to copy, modify or redistribute it. The Gemma model is not part of this repository; it is governed by Google's [Gemma Terms of Use](https://ai.google.dev/gemma/terms).

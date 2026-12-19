@@ -18,6 +18,32 @@ object SpikeModel {
 
     fun file(ctx: Context) = File(ctx.filesDir, "models/$NAME")
     fun isReady(ctx: Context) = file(ctx).let { it.exists() && it.length() == SIZE }
+
+    /** Where users get the file (gated: a Hugging Face login and the Gemma licence are needed, so the app can't fetch it itself). */
+    const val PAGE = "https://huggingface.co/litert-community/Gemma3-1B-IT"
+
+    /**
+     * Copies a model file the user picked into app storage. Returns a problem in words, or null when it's installed.
+     * Written to a temp file and checked (size, then SHA-256) before it replaces anything, so a wrong or cut-off file never becomes "the model".
+     */
+    fun import(ctx: Context, uri: android.net.Uri): String? {
+        val dest = file(ctx); dest.parentFile?.mkdirs()
+        val tmp = File(dest.parentFile, "$NAME.part")
+        try {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val input = ctx.contentResolver.openInputStream(uri) ?: return "Couldn't open that file."
+            input.use { inp -> tmp.outputStream().use { out ->
+                val buf = ByteArray(1 shl 16)
+                while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n); out.write(buf, 0, n) }
+            } }
+            if (tmp.length() != SIZE) return "That isn't the expected model file ($NAME)."
+            if (md.digest().joinToString("") { "%02x".format(it) } != SHA256) return "The file is damaged or a different version. Download it again."
+            if (!tmp.renameTo(dest)) { dest.delete(); if (!tmp.renameTo(dest)) return "Couldn't save the model." }
+            return null
+        } catch (e: java.io.IOException) {
+            return "Import failed: ${e.message ?: "storage error"}" // e.g. phone storage full
+        } finally { tmp.delete() }
+    }
 }
 
 private fun battery(ctx: Context): String {

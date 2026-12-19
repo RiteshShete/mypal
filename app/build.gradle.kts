@@ -11,21 +11,32 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.myapplication"
+        applicationId = "com.riteshshete.mypal"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from ~/.gradle/gradle.properties (MYPAL_KEYSTORE etc.), never from the repo; without it the release build is unsigned.
+    val keystore = providers.gradleProperty("MYPAL_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = providers.gradleProperty("MYPAL_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("MYPAL_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("MYPAL_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+            // Off: shrinking only library packages crashed at start (IllegalAccessError between app and kotlin classes).
+            // shortcut: unshrunk APK; turn R8 on for the whole app with keep rules (Room, LiteRT, Glance) once that is tested on a device
+            optimization { enable = false }
         }
     }
     compileOptions {
