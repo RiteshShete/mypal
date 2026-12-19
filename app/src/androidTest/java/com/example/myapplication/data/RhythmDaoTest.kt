@@ -85,4 +85,19 @@ class RhythmDaoTest {
         dao.clearRoutineBlocks("r", "2026-12-01"); assertEquals(true, dao.block("b")!!.skipped) // a skipped day is not cleared
         db.close()
     }
+
+    @Test fun editingARoutineOrABlockKeepsWhatPointsToIt() = runBlocking {
+        val db = open(); val dao = db.rhythm()
+        val r = RoutineEntity("r", "Read", CAT_FOCUS, 21 * 60, 22 * 60, 0x7f, active = true, createdAt = 0, updatedAt = 0)
+        dao.upsertRoutine(r)
+        dao.upsertBlock(TimeBlockEntity("b", "2026-12-15", 21 * 60, 22 * 60, "Read", CAT_FOCUS, routineId = "r", createdAt = 0, updatedAt = 0))
+        dao.upsertRoutine(r.copy(active = false, updatedAt = 1))                  // pausing it
+        assertEquals("r", dao.block("b")!!.routineId)
+        assertEquals(1, dao.countRoutineBlocks("r", "2026-12-01"))               // so pausing can find and remove it
+        dao.upsertSession(newSession("Read", CAT_FOCUS, t0, "b").copy(id = "s"))
+        assertEquals(0, dao.countRoutineBlocks("r", "2026-12-01"))               // a plan you started is yours: never removed
+        dao.upsertBlock(dao.block("b")!!.copy(startMin = 20 * 60, updatedAt = 1)) // moving the plan
+        assertEquals("b", dao.session("s")!!.blockId)
+        db.close()
+    }
 }

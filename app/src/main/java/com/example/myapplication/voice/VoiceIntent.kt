@@ -172,7 +172,7 @@ private val STOP = Regex("""^(?:please )?(stop|pause|mute|disable|no more|resume
 private val QUIET_SET = Regex("""^(?:please )?(?:set |change |make )?(?:my |the )?quiet hours? (?:to |from |between )?(.+?) (?:to|until|till|and|-) (.+)$""", IC)
 private val QUIET_ONOFF = Regex("""^(?:please )?(?:(?:turn|switch) (on|off) (?:my |the )?quiet hours?|(?:my |the )?quiet hours? (on|off)|(start|stop|end|cancel|disable|enable) (?:my |the )?quiet hours?)$""", IC)
 private val SNOOZE_SET = Regex("""^(?:please )?(?:set |change |make )?(?:the |my )?snooze(?: time| length| duration)? (?:to |for |at )?(\d+|an?|one|two|three|ten|fifteen|thirty) ?(minutes?|mins?|hours?|hrs?)$""", IC)
-private val LEVEL_A = Regex("""^(?:please )?(?:set |change |switch )?(?:my |the )?(?:notifications?|reminders?) (?:to |level to )?(all|everything|fewer|less|essential|important)(?: only| ones)?$""", IC)
+private val LEVEL_A = Regex("""^(?:please )?(?:set |change |switch )?(?:my |the )?(?:notifications?|reminders?) (?:to |level to )?(all|everything|fewer|less|balanced|essential|important)(?: only| ones)?$""", IC)
 private val LEVEL_B = Regex("""^(?:please )?(?:only )?(?:show |send |give )?(?:me )?(?:only )?(all|fewer|less|essential|important(?: only)?) ($NOUN)(?: only)?$""", IC)
 private val UPCOMING_RES = listOf(
     Regex("""\b(?:what|which) (?:are )?(?:my )?(?:upcoming |next )?reminders\b""", IC),
@@ -225,7 +225,7 @@ private fun settingCommand(s: String): Command? {
         return Command.SetSnooze(if (m.groupValues[2].lowercase().startsWith("h")) n * 60 else n)
     }
     (LEVEL_A.find(s) ?: LEVEL_B.find(s))?.let { m ->
-        return Command.SetLevel(when (m.groupValues[1].lowercase().removeSuffix(" only")) { "all", "everything" -> "all"; "fewer", "less" -> "fewer"; else -> "essential" })
+        return Command.SetLevel(when (m.groupValues[1].lowercase().removeSuffix(" only")) { "all", "everything" -> "all"; "fewer", "less", "balanced" -> "fewer"; else -> "essential" })
     }
     return null
 }

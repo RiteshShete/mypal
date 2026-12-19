@@ -86,7 +86,7 @@ private fun checks(ctx: Context): List<Check> = buildList {
         add(Check("Stopped", "myPal was stopped on ${whenText(it.timestamp)}. After “Force stop” Android blocks every reminder until you open the app; opening it set them up again", Health.Note))
     }
     when (Prefs.level(ctx)) {
-        LEVEL_FEWER -> add(Check("How often", "Fewer: learning reminders come together at ${timeLabel(Prefs.summaryMinutes(ctx))}", Health.Note))
+        LEVEL_FEWER -> add(Check("How often", "Balanced: learning reminders come together at ${timeLabel(Prefs.summaryMinutes(ctx))}", Health.Note))
         LEVEL_ESSENTIAL -> add(Check("How often", "Essential only: learning reminders and tasks without a time are left out", Health.Note))
     }
     Prefs.quiet(ctx)?.let { add(Check("Quiet hours", "${timeLabel(it.start)} to ${timeLabel(it.end)}. Task and learning reminders wait until they end", Health.Note)) }

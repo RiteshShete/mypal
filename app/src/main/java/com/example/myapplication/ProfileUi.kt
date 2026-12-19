@@ -211,7 +211,7 @@ private fun DeliveryPrefs(replan: () -> Unit) {
     Text("How often", style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.textPrimary)
     SettingsGroup {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            com.example.myapplication.ui.components.SegmentedTabs(listOf("All", "Fewer", "Essential"), levels.indexOf(level).coerceAtLeast(0), { i -> level = levels[i]; Prefs.setLevel(ctx, level); replan() })
+            com.example.myapplication.ui.components.SegmentedTabs(listOf("All", "Balanced", "Essential"), levels.indexOf(level).coerceAtLeast(0), { i -> level = levels[i]; Prefs.setLevel(ctx, level); replan() })
             Text(when (level) {
                 com.example.myapplication.reminders.LEVEL_FEWER -> "Learning reminders and follow-ups come together in one notification a day. Everything else as usual."
                 com.example.myapplication.reminders.LEVEL_ESSENTIAL -> "Only timed tasks, events, workouts and check-ins. Learning reminders, follow-ups and tasks without a time are left out."

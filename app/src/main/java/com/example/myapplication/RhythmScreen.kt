@@ -39,12 +39,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.rhythm.Advice
+import com.example.myapplication.rhythm.ADVICE_REJECTED
+import com.example.myapplication.rhythm.ADVICE_ACCEPTED
+import com.example.myapplication.rhythm.answerAdvice
+import com.example.myapplication.rhythm.currentAdvice
+import com.example.myapplication.rhythm.applyChange
+import com.example.myapplication.rhythm.changeText
+import android.widget.Toast
 import com.example.myapplication.dashboard.plusDays
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.RoutineEntity
@@ -62,6 +73,17 @@ import com.example.myapplication.rhythm.deleteRoutine
 import com.example.myapplication.rhythm.endAfter
 import com.example.myapplication.rhythm.experimentResult
 import com.example.myapplication.rhythm.saveRoutine
+import com.example.myapplication.rhythm.RC_ADD
+import com.example.myapplication.rhythm.RC_DELETE
+import com.example.myapplication.rhythm.RC_PAUSE
+import com.example.myapplication.rhythm.RC_RESUME
+import com.example.myapplication.rhythm.routineChangeKind
+import com.example.myapplication.rhythm.routineChangeText
+import com.example.myapplication.rhythm.routineProblem
+import com.example.myapplication.rhythm.CAT_LEARNING
+import com.example.myapplication.rhythm.CAT_PERSONAL
+import com.example.myapplication.rhythm.CAT_REST
+import com.example.myapplication.rhythm.CAT_WORKOUT
 import com.example.myapplication.rhythm.MIN_EACH
 import com.example.myapplication.rhythm.Pattern
 import com.example.myapplication.rhythm.SUGGEST_FROM
@@ -87,6 +109,18 @@ private fun daysText(mask: Int) = when (mask and 0x7f) {
     else -> ROUTINE_DAYS.filterIndexed { i, _ -> mask and (1 shl i) != 0 }.joinToString(" ")
 }
 private fun span(start: Int, end: Int) = "${timeLabel(start)}–${timeLabel(end % (24 * 60))}" + if (end > 24 * 60) " +1" else ""
+/** Starting points for a new routine; every field can still be changed before saving. Day bits: Mon = 1 … Sun = 64. */
+private class RoutineTemplate(val label: String, val title: String, val category: String, val start: Int, val end: Int, val days: Int)
+private val ROUTINE_TEMPLATES = listOf(
+    RoutineTemplate("Workout", "Workout", CAT_WORKOUT, 7 * 60, 7 * 60 + 45, 0x15),
+    RoutineTemplate("Learning", "Learning", CAT_LEARNING, 20 * 60, 20 * 60 + 30, 0x1f),
+    RoutineTemplate("Habit", "Read", CAT_PERSONAL, 21 * 60 + 30, 22 * 60, 0x7f),
+    RoutineTemplate("Rest", "Wind down", CAT_REST, 22 * 60, 22 * 60 + 30, 0x7f),
+)
+
+/** A routine change waiting for the user's yes. [upcoming]: planned days it would redo or remove. */
+private class RoutineChange(val kind: String, val r: RoutineEntity, val upcoming: Int)
+
 private fun weekLabel(monday: String) = "Week of " + runCatching {
     java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(monday)!!)
 }.getOrDefault(monday)
@@ -94,6 +128,8 @@ private fun weekLabel(monday: String) = "Week of " + runCatching {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RhythmScreen(onBack: () -> Unit) {
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    if (reviewing) { WeeklyReviewScreen { reviewing = false }; return }
     val ctx = LocalContext.current; val c = AppTheme.colors
     val dao = AppDatabase.get(ctx).rhythm()
     BackHandler(onBack = onBack)
@@ -107,8 +143,14 @@ fun RhythmScreen(onBack: () -> Unit) {
     var trying by remember { mutableStateOf<RoutineExperimentEntity?>(null) }
     var noting by remember { mutableStateOf<WeeklyInsightEntity?>(null) }
     var learned by remember { mutableStateOf<List<Pattern>?>(null) }
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf<RoutineChange?>(null) }
+    fun ask(kind: String, r: RoutineEntity) { scope.launch { asking = RoutineChange(kind, r, withContext(Dispatchers.IO) { dao.countRoutineBlocks(r.id, today) }) } }
     var marks by remember { mutableStateOf(0) } // Prefs aren't observable: bumped after "Not true" and friends
     LaunchedEffect(Unit) { learned = withContext(Dispatchers.IO) { learnedPatterns(ctx) } }
+    var advice by remember { mutableStateOf<List<Advice>?>(null) }
+    var accepting by remember { mutableStateOf<Advice?>(null) }
+    LaunchedEffect(marks) { advice = withContext(Dispatchers.IO) { currentAdvice(ctx) } }
     LaunchedEffect(Unit) {
         thisWeek = withContext(Dispatchers.IO) {
             storePastWeeks(ctx)
@@ -128,6 +170,30 @@ fun RhythmScreen(onBack: () -> Unit) {
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(start = Spacing.lg, top = Spacing.sm, end = Spacing.lg, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            item { Heading("Suggestions") }
+            item {
+                SettingsGroup {
+                    Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        val list = advice
+                        if (list != null && list.isEmpty()) Text("Nothing to suggest right now. Suggestions come from your own records, and only when the numbers clearly show something.",
+                            style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        list.orEmpty().forEach { a ->
+                            Column {
+                                Text(a.title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+                                Text("Why: ${a.why}", style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+                                Text("Based on ${a.basis.removePrefix("From ").replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                                Row {
+                                    TextButton(onClick = { accepting = a }) { Text("Accept") }
+                                    TextButton(onClick = { answerAdvice(ctx, a, ADVICE_REJECTED); marks++ }) { Text("Not for me") }
+                                    TextButton(onClick = { answerAdvice(ctx, a, "later:$today"); marks++ }) { Text("Not now") }
+                                }
+                            }
+                        }
+                        if (list != null && Prefs.restAsked(ctx) != today)
+                            TextButton(onClick = { Prefs.setRestAsked(ctx, today); marks++ }) { Text("I need more rest") }
+                    }
+                }
+            }
             item { Heading("What myPal has learned") }
             item {
                 val all = learned
@@ -154,6 +220,7 @@ fun RhythmScreen(onBack: () -> Unit) {
             }
             item { Heading("This week so far") }
             item { SettingsGroup { Text(thisWeek ?: "…", Modifier.padding(Spacing.lg), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary) } }
+            item { TextButton(onClick = { reviewing = true }) { Text("Open the weekly review") } }
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,6 +236,8 @@ fun RhythmScreen(onBack: () -> Unit) {
                         Text("${daysText(r.daysMask)} · ${span(r.startMin, r.endMin)} · ${categoryLabel(r.category)}" + if (r.active) "" else " · paused",
                             style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     }
+                    Switch(r.active, { on -> ask(if (on) RC_RESUME else RC_PAUSE, r.copy(active = on)) },
+                        Modifier.semantics { contentDescription = if (r.active) "Pause ${r.title}" else "Turn ${r.title} back on" })
                 }
             }
 
@@ -194,7 +263,40 @@ fun RhythmScreen(onBack: () -> Unit) {
         }
     }
 
-    editing?.let { r -> RoutineSheet(r, isNew = routines.none { it.id == r.id }, onTry = { editing = null; trying = it }, onDismiss = { editing = null }) }
+    editing?.let { r ->
+        val isNew = routines.none { it.id == r.id }
+        RoutineSheet(r, isNew, onTry = { editing = null; trying = it }, onSave = { ask(routineChangeKind(if (isNew) null else r, it), it) },
+            onDelete = { ask(RC_DELETE, r) }, onDismiss = { editing = null })
+    }
+    accepting?.let { a ->
+        AlertDialog(onDismissRequest = { accepting = null }, title = { Text(a.title) },
+            text = { Text(changeText(a.change) + " Nothing else changes.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    accepting = null
+                    scope.launch {
+                        val problem = withContext(Dispatchers.IO) { applyChange(ctx, a.change) }
+                        if (problem == null) answerAdvice(ctx, a, ADVICE_ACCEPTED)
+                        else Toast.makeText(ctx, problem, Toast.LENGTH_LONG).show()
+                        marks++
+                    }
+                }) { Text("Make this change") }
+            },
+            dismissButton = { TextButton(onClick = { accepting = null }) { Text("Cancel") } })
+    }
+    asking?.let { a ->
+        val t = a.r.title.trim()
+        AlertDialog(onDismissRequest = { asking = null },
+            title = { Text(when (a.kind) { RC_ADD -> "Add “$t”?"; RC_PAUSE -> "Pause “$t”?"; RC_RESUME -> "Turn “$t” back on?"; RC_DELETE -> "Delete “$t”?"; else -> "Apply changes to “$t”?" }) },
+            text = { Text(routineChangeText(a.kind, t, a.upcoming)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = null
+                    scope.launch { withContext(Dispatchers.IO) { if (a.kind == RC_DELETE) deleteRoutine(ctx, a.r.id) else saveRoutine(ctx, a.r) }; editing = null }
+                }) { Text(when (a.kind) { RC_ADD -> "Add"; RC_PAUSE -> "Pause"; RC_RESUME -> "Turn on"; RC_DELETE -> "Delete"; else -> "Apply" }, color = if (a.kind == RC_DELETE) c.error else Color.Unspecified) }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } })
+    }
     trying?.let { x -> ExperimentSheet(x, isNew = experiments.none { it.id == x.id }, result = results[x.id], today = today, onDismiss = { trying = null }) }
     noting?.let { w -> WeekNoteDialog(w) { noting = null } }
 }
@@ -205,14 +307,21 @@ fun RhythmScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun RoutineSheet(r0: RoutineEntity, isNew: Boolean, onTry: (RoutineExperimentEntity) -> Unit, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current; val c = AppTheme.colors; val scope = rememberCoroutineScope()
+private fun RoutineSheet(r0: RoutineEntity, isNew: Boolean, onTry: (RoutineExperimentEntity) -> Unit, onSave: (RoutineEntity) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val c = AppTheme.colors
     var r by remember { mutableStateOf(r0) }
     var picking by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (isNew) "New routine" else "Routine", style = MaterialTheme.typography.titleLarge)
+            if (isNew) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ROUTINE_TEMPLATES.forEach { t ->
+                    FilterChip(r.title == t.title && r.category == t.category, {
+                        r = r.copy(title = t.title, category = t.category, startMin = t.start, endMin = t.end, daysMask = t.days)
+                    }, { Text(t.label) })
+                }
+            }
             OutlinedTextField(r.title, { r = r.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("What") }, singleLine = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CATEGORIES.forEach { cat -> FilterChip(r.category == cat, { r = r.copy(category = cat) }, { Text(categoryLabel(cat)) }) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,21 +336,19 @@ private fun RoutineSheet(r0: RoutineEntity, isNew: Boolean, onTry: (RoutineExper
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("On", Modifier.weight(1f)); Switch(r.active, { r = r.copy(active = it) })
             }
-            Text("Changes apply from today, to days you haven't edited by hand. Past days keep what was planned.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text("Nothing changes until you confirm. Changes apply from today, to days you haven't edited by hand. Past days keep what was planned.",
+                style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             problem?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    scope.launch {
-                        val now = System.currentTimeMillis()
-                        val p = withContext(Dispatchers.IO) { saveRoutine(ctx, r.copy(createdAt = if (isNew) now else r.createdAt)) }
-                        problem = p; if (p == null) onDismiss()
-                    }
+                    problem = routineProblem(r)
+                    if (problem == null) onSave(r.copy(createdAt = if (isNew) System.currentTimeMillis() else r.createdAt))
                 }) { Text("Save") }
                 if (!isNew) OutlinedButton(onClick = {
                     val today = isoDay(System.currentTimeMillis())
                     onTry(RoutineExperimentEntity(UUID.randomUUID().toString(), r0.id, r0.title, "", today, plusDays(today, 13), X_RUNNING, null, 0, 0))
                 }) { Text("Try a change") }
-                if (!isNew) TextButton(onClick = { scope.launch(Dispatchers.IO) { deleteRoutine(ctx, r0.id) }; onDismiss() }) { Text("Delete", color = c.error) }
+                if (!isNew) TextButton(onClick = onDelete) { Text("Delete", color = c.error) }
             }
         }
     }

@@ -240,7 +240,13 @@ fun DayTimeline(date: String, todayIso: String, now: Long, todos: List<TodoEntit
         }
         TextButton(onClick = onOpenRhythm, modifier = Modifier.padding(start = 8.dp)) { Text("Insights, routines and your week") }
     }
-    if (reflecting) ReflectionSheet(date, reflection, onDismiss = { reflecting = false })
+    if (reflecting) {
+        val (done, open) = remember(blocks, sessions, todos, date, now / 60_000) {
+            val p = com.example.myapplication.mood.dayProgress(todos, date, todayIso)
+            com.example.myapplication.rhythm.dayInReview(date, blocks, sessions, p.done, p.open, now)
+        }
+        ReflectionSheet(date, reflection, done, open, onDismiss = { reflecting = false })
+    }
 
     editing?.let { b ->
         BlockSheet(b, isNew = blocks.none { it.id == b.id }, sessions = sessions.filter { it.blockId == b.id }, now = now, todos = todos, events = events, learned = learned,
@@ -526,26 +532,53 @@ private fun CompleteDialog(s: ActivitySessionEntity, now: Long, onDone: () -> Un
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Not yet") } })
 }
 
-/** Three short questions about a day, all optional. Mood and energy are not asked again: the evening check-in has them. */
+/**
+ * The day in one place, all optional: mood, energy and notes (stored as that day's evening check-in, so they are never kept twice),
+ * what got done and what is still open (read-only), then three short questions.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReflectionSheet(date: String, r: com.example.myapplication.data.DailyReflectionEntity?, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+private fun ReflectionSheet(date: String, r: com.example.myapplication.data.DailyReflectionEntity?, done: List<String>, open: List<String>, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val c = AppTheme.colors
     var well by remember { mutableStateOf(r?.wentWell ?: "") }
     var drained by remember { mutableStateOf(r?.drained ?: "") }
     var next by remember { mutableStateOf(r?.tomorrow ?: "") }
+    var evening by remember { mutableStateOf<com.example.myapplication.data.MoodEntryEntity?>(null) }
+    var mood by remember { mutableStateOf(0) }; var energy by remember { mutableStateOf(0) }; var note by remember { mutableStateOf("") }
+    LaunchedEffect(date) {
+        withContext(Dispatchers.IO) { AppDatabase.get(ctx).moods().get(date, com.example.myapplication.mood.EVENING) }
+            ?.let { evening = it; mood = it.mood; energy = it.energy; note = it.note ?: "" }
+    }
+    @Composable fun List(title: String, lines: List<String>, empty: String) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        if (lines.isEmpty()) Text(empty, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        lines.take(8).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, color = c.textPrimary) }
+        if (lines.size > 8) Text("and ${lines.size - 8} more", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reflect on ${dayLabel(date)}", style = MaterialTheme.typography.titleLarge)
-            Text("Answer any, or none.", style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
+            Text("Answer any, or none.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text("Overall mood", style = MaterialTheme.typography.titleSmall)
+            MoodRow(mood) { mood = it }
+            Text("Energy", style = MaterialTheme.typography.titleSmall)
+            EnergyRow(energy) { energy = it }
+            if ((mood == 0) != (energy == 0) || (mood == 0 && note.isNotBlank())) Text("Pick both mood and energy to keep them and your notes.", style = MaterialTheme.typography.bodySmall, color = c.error)
+            else Text("Saved as your evening check-in for this day.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            List("Done", done, "Nothing recorded or ticked off yet.")
+            List("Still open", open, "Nothing left open.")
+            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Notes (optional)") })
             OutlinedTextField(well, { well = it }, Modifier.fillMaxWidth(), label = { Text("What went well?") })
             OutlinedTextField(drained, { drained = it }, Modifier.fillMaxWidth(), label = { Text("What drained you?") })
             OutlinedTextField(next, { next = it }, Modifier.fillMaxWidth(), label = { Text("What would you change next time?") })
             Button(onClick = {
                 val now = System.currentTimeMillis()
                 fun t(v: String) = v.trim().take(1000).ifBlank { null }
+                val e = evening
                 scope.launch(Dispatchers.IO) {
                     AppDatabase.get(ctx).rhythm().upsertReflection(com.example.myapplication.data.DailyReflectionEntity(date, t(well), t(drained), t(next), r?.createdAt ?: now, now))
+                    if (mood > 0 && energy > 0 && (e == null || e.mood != mood || e.energy != energy || (e.note ?: "") != note.trim()))
+                        com.example.myapplication.mood.saveMood(ctx, com.example.myapplication.data.MoodEntryEntity(date, com.example.myapplication.mood.EVENING, mood, energy, t(note), e?.createdAt ?: now, now))
                 }
                 onDismiss()
             }) { Text("Save") }

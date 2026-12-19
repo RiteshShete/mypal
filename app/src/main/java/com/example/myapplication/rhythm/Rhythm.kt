@@ -148,7 +148,7 @@ suspend fun RhythmDao.resume(id: String, now: Long) = session(id)?.let { s -> re
 
 suspend fun saveBlock(ctx: Context, b: TimeBlockEntity): String? {
     blockProblem(b.title, b.startMin, b.endMin)?.let { return it }
-    AppDatabase.get(ctx).rhythm().upsertBlock(b.copy(title = b.title.trim().take(200), updatedAt = System.currentTimeMillis())); return null
+    AppDatabase.get(ctx).rhythm().upsertBlock(b.copy(title = b.title.trim().take(200), updatedAt = System.currentTimeMillis())); refreshWidgets(ctx); return null
 }
 
 /** The plan goes; what was done in it stays (its sessions keep their own title and category). A routine's block is kept as skipped, so it isn't made again. */
@@ -205,8 +205,8 @@ suspend fun rateActivity(ctx: Context, id: String, rating: ExperienceRating?) {
     if (s.linkType == LINK_WORKOUT) s.linkId?.let { w -> db.workouts().session(w)?.let { db.workouts().upsertSession(it.copy(rating = r)) } }
 }
 
-suspend fun pauseActivity(ctx: Context, id: String) { val now = System.currentTimeMillis(); AppDatabase.get(ctx).rhythm().pause(id, now); syncWorkoutTimer(ctx, now) }
-suspend fun resumeActivity(ctx: Context, id: String) { val now = System.currentTimeMillis(); AppDatabase.get(ctx).rhythm().resume(id, now); syncWorkoutTimer(ctx, now) }
+suspend fun pauseActivity(ctx: Context, id: String) { val now = System.currentTimeMillis(); AppDatabase.get(ctx).rhythm().pause(id, now); syncWorkoutTimer(ctx, now); refreshWidgets(ctx) }
+suspend fun resumeActivity(ctx: Context, id: String) { val now = System.currentTimeMillis(); AppDatabase.get(ctx).rhythm().resume(id, now); syncWorkoutTimer(ctx, now); refreshWidgets(ctx) }
 
 /**
  * The workout timer the widget and notification show follows an open workout activity: it stops while that is paused, and on resume its start
@@ -337,7 +337,7 @@ fun weekSummary(blocks: List<TimeBlockEntity>, sessions: List<ActivitySessionEnt
         ?.let { top -> lines += "Most time: " + top.joinToString(", ") { "${categoryLabel(it.key)} ${durationText(it.value)}" } + "." }
     sessions.filter { it.endAt != null }.groupBy { it.category }.mapNotNull { (k, v) -> avgFulfilment(v)?.let { k to it } }.maxByOrNull { it.second }
         ?.let { (k, v) -> lines += "Most fulfilling: ${categoryLabel(k)} (%.1f of 5).".format(v) }
-    val missed = blocks.filter { it.date < today && it.id !in followed }
+    val missed = shown.filter { it.date < today && it.id !in followed }
     missed.groupBy { it.title }.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 2 }?.let { lines += "Not started most often: ${it.key} (${it.value.size} times)." }
     if (reflections > 0) lines += "You reflected on $reflections day${if (reflections == 1) "" else "s"}."
     return lines.joinToString("\n")
@@ -361,11 +361,55 @@ suspend fun ensureRoutineBlocks(ctx: Context, date: String) = routineLock.withLo
 }
 
 /** Saves a routine; days already made from it that nobody touched are made again from the new version. */
+/** A plan was put off if it was skipped, or its day passed without it being started. Shared by suggestions and the weekly review. */
+fun putOff(b: TimeBlockEntity, started: Set<String>, today: String) = b.skipped || (b.date < today && b.id !in started)
+
+fun routineProblem(r: RoutineEntity): String? = blockProblem(r.title, r.startMin, r.endMin) ?: if (r.daysMask and 0x7f == 0) "Pick at least one day" else null
+
+const val RC_ADD = "add"
+const val RC_EDIT = "edit"
+const val RC_PAUSE = "pause"
+const val RC_RESUME = "resume"
+const val RC_DELETE = "delete"
+
+/** [old] is null for a new routine. Switching it off or on is named as such, even if other fields changed too. */
+fun routineChangeKind(old: RoutineEntity?, new: RoutineEntity) = when {
+    old == null -> RC_ADD; old.active && !new.active -> RC_PAUSE; !old.active && new.active -> RC_RESUME; else -> RC_EDIT
+}
+
+/** What a routine change will do, said before it happens: nothing changes until the user agrees. [upcoming]: planned days from today it would redo or remove. */
+fun routineChangeText(kind: String, title: String, upcoming: Int): String {
+    val days = "$upcoming upcoming planned day${if (upcoming == 1) "" else "s"} you haven't edited"
+    return when (kind) {
+        RC_ADD -> "“$title” will appear on its days from today. You can still move or skip any day."
+        RC_PAUSE -> (if (upcoming > 0) "$days will be removed. " else "") + "Past days and anything you recorded stay. Turn it back on any time."
+        RC_RESUME -> "“$title” will appear on its days again from today."
+        RC_DELETE -> (if (upcoming > 0) "$days will be removed. " else "") + "Past days and anything you recorded stay."
+        else -> (if (upcoming > 0) "$days will be updated to match. " else "") + "Past days and days you edited stay as they are."
+    }
+}
+
+/**
+ * A day in two lists for the reflection: done (finished activities, ticked tasks) and still open (plans not started, open tasks).
+ * A task finished through its own activity is listed once.
+ */
+fun dayInReview(date: String, blocks: List<TimeBlockEntity>, sessions: List<ActivitySessionEntity>, doneTasks: List<com.example.myapplication.data.TodoEntity>,
+                openTasks: List<com.example.myapplication.data.TodoEntity>, now: Long): Pair<List<String>, List<String>> {
+    val finished = sessions.filter { it.endAt != null && it.outcome != OUTCOME_STOPPED }.sortedBy { it.startAt }
+    val viaSession = finished.filter { it.linkType == LINK_TODO }.mapNotNull { it.linkId }.toSet()
+    val started = sessions.mapNotNull { it.blockId }.toSet()
+    val done = finished.map { "${it.title.ifBlank { categoryLabel(it.category) }} · ${durationText(activeMs(it, now))}" + if (it.outcome == OUTCOME_PARTIAL) " · partly done" else "" } +
+        doneTasks.filter { it.id !in viaSession }.map { "Task: ${it.title}" }
+    val open = blocks.filter { it.date == date && !it.skipped && it.id !in started }.sortedBy { it.startMin }.map { "${it.title} · not started" } +
+        openTasks.map { "Task: ${it.title}" }
+    return done to open
+}
+
 suspend fun saveRoutine(ctx: Context, r: RoutineEntity): String? {
-    blockProblem(r.title, r.startMin, r.endMin)?.let { return it }
-    if (r.daysMask and 0x7f == 0) return "Pick at least one day"
+    routineProblem(r)?.let { return it }
     val dao = AppDatabase.get(ctx).rhythm(); val now = System.currentTimeMillis()
     routineLock.withLock { dao.upsertRoutine(r.copy(title = r.title.trim().take(200), updatedAt = now)); dao.clearRoutineBlocks(r.id, isoDay(now)) }
+    refreshWidgets(ctx) // today's routine plan may have changed
     return null
 }
 

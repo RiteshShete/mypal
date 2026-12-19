@@ -54,13 +54,14 @@ suspend fun refreshWidgets(ctx: Context, fromClock: Boolean = false) {
     widgetChanges.update { it + 1 }
     TodayWidget().updateAll(ctx); MoodWidget().updateAll(ctx); WorkoutWidget().updateAll(ctx); CaptureWidget().updateAll(ctx)
     val now = System.currentTimeMillis()
-    scheduleWidgetClock(ctx, AppDatabase.get(ctx).todos().all().any { justTicked(it, now) }, fromClock)
+    scheduleWidgetClock(ctx, AppDatabase.get(ctx).todos().all().any { justTicked(it, now) }, fromClock, nextRhythmChange(ctx, now))
 }
 
 /** One queued job for the next moment the widgets change by themselves (a new day, greeting or check-in), instead of polling. */
-fun scheduleWidgetClock(ctx: Context, ticked: Boolean, fromClock: Boolean = false) {
+fun scheduleWidgetClock(ctx: Context, ticked: Boolean, fromClock: Boolean = false, rhythmAt: Long? = null) {
     val now = System.currentTimeMillis()
-    val req = OneTimeWorkRequestBuilder<WidgetClockWorker>().setInitialDelay(nextWidgetChange(now, ticked) - now, TimeUnit.MILLISECONDS).build()
+    val at = nextWidgetChange(now, ticked).let { if (rhythmAt != null && rhythmAt > now) minOf(it, rhythmAt) else it }
+    val req = OneTimeWorkRequestBuilder<WidgetClockWorker>().setInitialDelay(at - now, TimeUnit.MILLISECONDS).build()
     // from inside the job itself, REPLACE would cancel the job that is running
     WorkManager.getInstance(ctx).enqueueUniqueWork(CLOCK, if (fromClock) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE, req)
 }

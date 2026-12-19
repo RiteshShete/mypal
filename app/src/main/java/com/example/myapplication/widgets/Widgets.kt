@@ -83,7 +83,8 @@ abstract class DataWidget<T : Any> : GlanceAppWidget() {
 class TodayWidget : DataWidget<TodayData>() {
     override suspend fun load(ctx: Context) = loadToday(ctx)
     override val sample = TodayData("Good morning", "Wed 16 Dec", "Wednesday 16 December",
-        listOf(TaskLine("1", "Send invoice", "Overdue", true, false), TaskLine("2", "Call plumber", "5:00 PM", false, false), TaskLine("3", "Read chapter 3", "Today", false, false)), 2, 5)
+        listOf(TaskLine("1", "Send invoice", "Overdue", true, false), TaskLine("2", "Call plumber", "5:00 PM", false, false), TaskLine("3", "Read chapter 3", "Today", false, false)), 2, 5,
+        "Next: Deep work · 2:00 PM")
 
     @Composable
     override fun Content(d: TodayData, mode: ThemeMode) = Card(mode, { open("tasks") }, 12.dp) {
@@ -100,7 +101,7 @@ class TodayWidget : DataWidget<TodayData>() {
                 }
             }
             size.height >= 300.dp -> Column(GlanceModifier.fillMaxSize().padding(4.dp)) {
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(GlanceModifier.defaultWeight()) { Title(d.hello, 28); Small(d.longDay) }; Progress(d, 52.dp) }
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(GlanceModifier.defaultWeight()) { Title(d.hello, 28); Small(d.longDay); d.rhythm?.let { Small(it) } }; Progress(d, 52.dp) }
                 Space(14.dp)
                 Inset(GlanceModifier.fillMaxWidth().defaultWeight()) { Tasks(d, 3, 56.dp, true, GlanceModifier.padding(horizontal = 16.dp)) }
                 Space(14.dp)
@@ -111,7 +112,7 @@ class TodayWidget : DataWidget<TodayData>() {
             }
             size.width >= WIDE -> Row(GlanceModifier.fillMaxSize()) {
                 Column(GlanceModifier.width(122.dp).fillMaxHeight().padding(start = 6.dp, top = 4.dp, bottom = 2.dp)) {
-                    Title(d.hello, if (d.hello.length > 12) 18 else 20, lines = 2); Small(d.day)
+                    Title(d.hello, if (d.hello.length > 12) 18 else 20, lines = 2); Small(d.day); d.rhythm?.let { Words(it, 12, lines = 2) { c -> c.textSecondary } }
                     Spacer(GlanceModifier.defaultWeight())
                     Row { Progress(d, 48.dp); Gap(10.dp); Add() }
                 }
@@ -120,7 +121,7 @@ class TodayWidget : DataWidget<TodayData>() {
             }
             else -> Column(GlanceModifier.fillMaxSize()) {
                 Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(GlanceModifier.defaultWeight()) { Title(d.hello); Small(status) }
+                    Column(GlanceModifier.defaultWeight()) { Title(d.hello); Small(d.rhythm ?: status) }
                     Progress(d, 44.dp); Gap(8.dp); Add()
                 }
                 Tasks(d, rows(inner - 48.dp), 48.dp, true, GlanceModifier.padding(start = 4.dp))

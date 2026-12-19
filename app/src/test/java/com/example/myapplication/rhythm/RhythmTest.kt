@@ -167,6 +167,26 @@ class RhythmTest {
     private fun routine(mask: Int = 0x1f, created: Long = at(london, 2026, 11, 1, 9)) =
         RoutineEntity("r", "Read", CAT_LEARNING, 21 * 60, 22 * 60, mask, active = true, createdAt = created, updatedAt = created)
 
+    @Test fun aRoutineChangeIsDescribedBeforeItHappens() {
+        val r = routine()
+        assertEquals(RC_ADD, routineChangeKind(null, r)); assertEquals(RC_PAUSE, routineChangeKind(r, r.copy(active = false, startMin = 0)))
+        assertEquals(RC_RESUME, routineChangeKind(r.copy(active = false), r)); assertEquals(RC_EDIT, routineChangeKind(r, r.copy(startMin = 20 * 60)))
+        assertEquals("3 upcoming planned days you haven't edited will be removed. Past days and anything you recorded stay.", routineChangeText(RC_DELETE, "Read", 3))
+        assertEquals("1 upcoming planned day you haven't edited will be updated to match. Past days and days you edited stay as they are.", routineChangeText(RC_EDIT, "Read", 1))
+        assertEquals("Pick at least one day", routineProblem(r.copy(daysMask = 0)))
+    }
+
+    @Test fun theDayInReviewListsDoneAndOpenOnce() {
+        val task = com.example.myapplication.data.TodoEntity("t", "Report", null, null, false, 0, t0, false, 1, 1)
+        val open = task.copy(id = "o", title = "Call", completedAt = null)
+        val sessions = listOf(s("a", t0, t0 + hour).copy(title = "Write", outcome = OUTCOME_DONE, blockId = "b1"),
+            s("b", t0 + 2 * hour, t0 + 3 * hour).copy(title = "Report", outcome = OUTCOME_DONE, linkType = LINK_TODO, linkId = "t"),
+            s("c", t0 + 4 * hour, t0 + 5 * hour).copy(title = "Gym", outcome = OUTCOME_STOPPED))
+        val (done, left) = dayInReview("2026-12-15", listOf(block("b1"), block("b2"), block("b3").copy(skipped = true)), sessions, listOf(task), listOf(open), t0 + 6 * hour)
+        assertEquals(listOf("Write · 1 h", "Report · 1 h"), done) // the task ticked by its activity isn't listed again; a stopped one isn't done
+        assertEquals(listOf("Write · not started", "Task: Call"), left)
+    }
+
     @Test fun routinesFillTheirDaysOnceAndNeverBeforeTheyExisted() {
         val r = routine(created = at(london, 2026, 12, 10, 9)); val now = t0
         assertEquals("r", routineBlocks("2026-12-15", listOf(r), emptySet(), now, london).single().routineId)  // Tuesday
@@ -201,7 +221,7 @@ class RhythmTest {
         val sessions = listOf(s("x", t0, t0 + hour).copy(blockId = "b1", rating = ExperienceRating(fulfilment = 5)), s("y", t0 + 2 * hour, t0 + 3 * hour).copy(rating = ExperienceRating(fulfilment = 3)))
         val text = weekSummary(blocks, sessions, from, to, 2, "2026-12-20", t0)
         assertEquals(listOf("Planned 3 h in 3 blocks; 1 of them were started.", "Recorded 2 h in 2 sessions.", "Most time: Focus 2 h.",
-            "Most fulfilling: Focus (4.0 of 5).", "Not started most often: Write (3 times).", "You reflected on 2 days."), text.lines())
+            "Most fulfilling: Focus (4.0 of 5).", "Not started most often: Write (2 times).", "You reflected on 2 days."), text.lines()) // the skipped day b4 is not "not started"
         assertEquals("Nothing planned or recorded.", weekSummary(emptyList(), emptyList(), from, to, 0, "2026-12-20", t0))
         assertEquals("2026-12-14", weekStartOf("2026-12-20")); assertEquals("2026-12-14", weekStartOf("2026-12-14"))
     }

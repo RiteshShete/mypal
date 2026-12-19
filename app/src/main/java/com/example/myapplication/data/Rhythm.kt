@@ -142,8 +142,11 @@ interface RhythmDao {
     /** A routine's plans from [today] on that nobody touched: made again from the routine as it is now. */
     @Query("DELETE FROM time_blocks WHERE routineId = :routineId AND date >= :today AND skipped = 0 AND createdAt = updatedAt AND id NOT IN (SELECT blockId FROM activity_sessions WHERE blockId IS NOT NULL)")
     suspend fun clearRoutineBlocks(routineId: String, today: String)
+    @Query("SELECT COUNT(*) FROM time_blocks WHERE routineId = :routineId AND date >= :today AND skipped = 0 AND createdAt = updatedAt AND id NOT IN (SELECT blockId FROM activity_sessions WHERE blockId IS NOT NULL)")
+    suspend fun countRoutineBlocks(routineId: String, today: String): Int
     @Query("SELECT * FROM time_blocks WHERE id = :id") suspend fun block(id: String): TimeBlockEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertBlock(b: TimeBlockEntity)
+    // @Upsert updates in place: REPLACE deletes first, and ON DELETE SET NULL would cut a block from its sessions (and a routine from its blocks)
+    @androidx.room.Upsert suspend fun upsertBlock(b: TimeBlockEntity)
     @Query("DELETE FROM time_blocks WHERE id = :id") suspend fun deleteBlock(id: String)
 
     /** Sessions that touch [from, to): started before its end and not ended before its start (open ones always reach now). */
@@ -168,7 +171,7 @@ interface RhythmDao {
     @Query("SELECT * FROM weekly_insights ORDER BY weekStart DESC") fun observeInsights(): Flow<List<WeeklyInsightEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertReflection(r: DailyReflectionEntity)
     @Query("SELECT * FROM routines ORDER BY startMin") suspend fun routines(): List<RoutineEntity>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertRoutine(r: RoutineEntity)
+    @androidx.room.Upsert suspend fun upsertRoutine(r: RoutineEntity)
     @Query("DELETE FROM routines WHERE id = :id") suspend fun deleteRoutine(id: String)
     @Query("SELECT * FROM routine_experiments ORDER BY startDate DESC") suspend fun experiments(): List<RoutineExperimentEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertExperiment(x: RoutineExperimentEntity)

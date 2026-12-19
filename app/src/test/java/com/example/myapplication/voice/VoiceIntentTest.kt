@@ -146,6 +146,7 @@ class VoiceIntentTest {
     @Test fun frequencyAndUpcomingAreHeard() {
         assertEquals("essential", (parse("essential notifications only") as Command.SetLevel).level)
         assertEquals("fewer", (parse("set notifications to fewer") as Command.SetLevel).level)
+        assertEquals("fewer", (parse("set notifications to balanced") as Command.SetLevel).level)
         assertEquals("all", (parse("show me all reminders") as Command.SetLevel).level)
         assertEquals(Command.Upcoming, parse("What reminders do I have?"))
         assertEquals(Command.Upcoming, parse("what's my next reminder"))

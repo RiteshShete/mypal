@@ -103,6 +103,29 @@ object Prefs {
     /** A finding marked "Not true": not shown, not suggested from, not told to the model. */
     fun patternHidden(ctx: Context, key: String) = sp(ctx).getBoolean("pattern_hidden_$key", false)
     fun setPatternHidden(ctx: Context, key: String, hidden: Boolean) = sp(ctx).edit().putBoolean("pattern_hidden_$key", hidden).apply()
+    /** The answer to a suggestion: accepted, rejected, or "later:<date>" for Not now; null if unanswered. */
+    fun adviceState(ctx: Context, key: String): String? = sp(ctx).getString("advice_$key", null)
+    fun setAdviceState(ctx: Context, key: String, state: String) = sp(ctx).edit().putString("advice_$key", state).apply()
+    /** The day the user last asked for more rest (ISO). */
+    fun restAsked(ctx: Context): String? = sp(ctx).getString("rest_asked", null)
+    fun setRestAsked(ctx: Context, day: String) = sp(ctx).edit().putString("rest_asked", day).apply()
+    /** Insight keys the user hid in the weekly review, per week (ISO Monday). */
+    fun reviewHidden(ctx: Context, week: String): Set<String> = sp(ctx).getStringSet("review_hidden_$week", null).orEmpty()
+    fun setReviewHidden(ctx: Context, week: String, keys: Set<String>) = sp(ctx).edit().putStringSet("review_hidden_$week", keys).apply()
+    /** Drops dated answers (keys holding a day before [adviceBefore]) and hidden insights of weeks before [reviewBefore], so they don't pile up forever. */
+    fun pruneOld(ctx: Context, adviceBefore: String, reviewBefore: String) {
+        val stale = staleKeys(sp(ctx).all.keys, adviceBefore, reviewBefore); if (stale.isEmpty()) return
+        sp(ctx).edit().apply { stale.forEach { remove(it) } }.apply()
+    }
+    private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
+    /** Answers without a date ("Not for me" on a pattern, a routine or a plan name) are kept: they hold for good. */
+    internal fun staleKeys(keys: Set<String>, adviceBefore: String, reviewBefore: String) = keys.filter { k ->
+        when {
+            k.startsWith("advice_") -> DAY.find(k)?.value?.let { it < adviceBefore } == true
+            k.startsWith("review_hidden_") -> k.removePrefix("review_hidden_") < reviewBefore
+            else -> false
+        }
+    }
     fun patternWeight(ctx: Context, key: String) = sp(ctx).getFloat("pattern_w_$key", 0.5f)
     fun nudgePattern(ctx: Context, key: String, helpful: Boolean) =
         sp(ctx).edit().putFloat("pattern_w_$key", com.example.myapplication.rhythm.nudged(patternWeight(ctx, key), helpful)).apply()

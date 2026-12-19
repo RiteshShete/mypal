@@ -13,6 +13,16 @@ class WidgetDataTest {
     private fun todo(id: String, due: Long?, done: Long? = null) = TodoEntity(id, id, null, due, false, 0, done, false, 0, 0)
     private fun session(d: Int, logged: Long, min: Int? = null) = WorkoutSessionEntity("s$logged", "2026-12-%02d".format(d), STATUS_DONE, null, min, null, null, logged)
 
+    @Test fun theLifeRhythmLineShowsNowThenNextAndWhenItGoesStale() {
+        fun b(id: String, s: Int, e: Int, skipped: Boolean = false) = com.example.myapplication.data.TimeBlockEntity(id, "2026-12-18", s, e, id, "focus", createdAt = 0, updatedAt = 0, skipped = skipped)
+        val plan = listOf(b("Write", 540, 600), b("Gym", 1080, 1140), b("Skip", 700, 760, skipped = true))
+        assertEquals("Planned now: Write · until ${com.example.myapplication.timeLabel(600)}" to 600, rhythmLine(plan, null, emptySet(), 560))
+        assertEquals("Next: Gym · ${com.example.myapplication.timeLabel(1080)}" to 1080, rhythmLine(plan, null, setOf("Write"), 560)) // started: passed over
+        val rec = com.example.myapplication.rhythm.newSession("Walk", "rest", at(18, 9)).copy(pausedAt = at(18, 9, 30))
+        assertEquals("Paused: Walk" to null, rhythmLine(plan, rec, emptySet(), 560))
+        assertEquals(null to null, rhythmLine(plan, null, emptySet(), 1200))
+    }
+
     @Test fun aTickedTaskKeepsItsPlaceThenLeaves() {
         val now = at(16, 10)
         val all = listOf(todo("a", at(14, 0)), todo("b", at(15, 0), done = now - 1000), todo("c", at(16, 0)), todo("old", at(16, 0), done = at(16, 8)))

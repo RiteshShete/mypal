@@ -114,10 +114,10 @@ private fun moodText(e: MoodEntryEntity) = "Mood: ${MOOD_LABELS[e.mood - 1].lowe
 // ---------------------------------------------------------------- check-in sheet
 
 @Composable
-private fun MoodRow(value: Int, onPick: (Int) -> Unit) = LevelRow(MOOD_LABELS, value, onPick) { level, on -> MoodFace(level, size = 48.dp, selected = on) }
+internal fun MoodRow(value: Int, onPick: (Int) -> Unit) = LevelRow(MOOD_LABELS, value, onPick) { level, on -> MoodFace(level, size = 48.dp, selected = on) }
 
 @Composable
-private fun EnergyRow(value: Int, onPick: (Int) -> Unit) = LevelRow(ENERGY_LABELS, value, onPick) { level, on ->
+internal fun EnergyRow(value: Int, onPick: (Int) -> Unit) = LevelRow(ENERGY_LABELS, value, onPick) { level, on ->
     LevelRing(level / 5f) { if (on) Icon(AppIcons.Check, null, Modifier.size(18.dp), tint = AppTheme.colors.textPrimary) }
 }
 

@@ -88,7 +88,7 @@ fun buildPlan(cmd: Command, todos: List<TodoEntity>, sessions: List<WorkoutSessi
             if (cmd.on) "Task and learning reminders wait until they end. Events and workouts come on time, without sound." else "Reminders can make a sound at any hour.", cmd)
         is Command.SetSnooze -> if (cmd.minutes !in 5..1440) Plan.Message("Snooze can be from 5 minutes to 24 hours.")
             else Plan.Setting("Snooze for ${com.example.myapplication.reminders.snoozeText(cmd.minutes)}?", "Used by Snooze and Remind later on notifications.", cmd)
-        is Command.SetLevel -> Plan.Setting(when (cmd.level) { "fewer" -> "Fewer notifications?"; "essential" -> "Essential notifications only?"; else -> "All notifications?" }, when (cmd.level) {
+        is Command.SetLevel -> Plan.Setting(when (cmd.level) { "fewer" -> "Balanced notifications?"; "essential" -> "Essential notifications only?"; else -> "All notifications?" }, when (cmd.level) {
             "fewer" -> "Learning reminders and follow-ups come together once a day."
             "essential" -> "Only timed tasks, events, workouts and check-ins."
             else -> "Every reminder at its own time."

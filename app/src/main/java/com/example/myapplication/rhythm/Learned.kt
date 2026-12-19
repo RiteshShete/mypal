@@ -14,6 +14,7 @@ import com.example.myapplication.workout.STATUS_DONE
 import com.example.myapplication.workout.STATUS_PARTIAL
 import java.util.GregorianCalendar
 import java.util.TimeZone
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 // What myPal learns from your own entries, on the phone. No model is trained: each finding is plain arithmetic over your ratings,
@@ -142,10 +143,13 @@ private fun ratingText(r: ExperienceRating?) = r?.let {
  * Only what you entered goes in; it never leaves the phone.
  */
 fun personalNotes(patterns: List<Pattern>, sessions: List<ActivitySessionEntity>, moods: List<MoodEntryEntity>, reflections: List<DailyReflectionEntity>,
-                  tomorrow: List<TimeBlockEntity>, today: String, now: Long, zone: TimeZone = TimeZone.getDefault(), max: Int = 2400): String = buildString {
+                  tomorrow: List<TimeBlockEntity>, today: String, now: Long, zone: TimeZone = TimeZone.getDefault(), max: Int = 2400,
+                  advice: List<String> = emptyList(), experiments: List<String> = emptyList()): String = buildString {
     appendLine("Findings from the user's own data:")
     if (patterns.isEmpty()) appendLine("- Nothing certain yet (each finding needs at least $MIN_EACH entries on each side).")
     patterns.take(6).forEach { appendLine("- ${it.text}") }
+    if (advice.isNotEmpty()) { appendLine("Suggestions myPal is showing (the user accepts or declines them in the app; nothing changes by itself):"); advice.take(4).forEach { appendLine("- $it") } }
+    if (experiments.isNotEmpty()) { appendLine("Routine experiments:"); experiments.take(3).forEach { appendLine("- $it") } }
     tomorrow.filter { !it.skipped }.sortedBy { it.startMin }.takeIf { it.isNotEmpty() }
         ?.let { appendLine("Planned for tomorrow: " + it.joinToString("; ") { b -> "${clockText(b.startMin)}-${clockText(b.endMin)} ${b.title} (${categoryLabel(b.category)})" }) }
     appendLine("Recent days, newest first (ratings and check-ins are 1-5):")
@@ -167,5 +171,9 @@ suspend fun personalNotes(ctx: Context, now: Long = System.currentTimeMillis()):
     val db = AppDatabase.get(ctx); val dao = db.rhythm(); val today = isoDay(now); val from = now - 14 * DAY_MS
     val tomorrow = com.example.myapplication.dashboard.plusDays(today, 1)
     return personalNotes(learnedPatterns(ctx, now).filter { !Prefs.patternHidden(ctx, it.key) }, dao.sessionsBetween(from, now + 1), db.moods().since(isoDay(from)),
-        dao.reflectionsBetween(isoDay(from), tomorrow), dao.blocksBetween(tomorrow, com.example.myapplication.dashboard.plusDays(tomorrow, 1)), today, now)
+        dao.reflectionsBetween(isoDay(from), tomorrow), dao.blocksBetween(tomorrow, com.example.myapplication.dashboard.plusDays(tomorrow, 1)), today, now,
+        advice = currentAdvice(ctx, now).map { "${it.title}. Why: ${it.why}" },
+        experiments = dao.observeExperiments().first().sortedByDescending { it.startDate }.take(3).map { x ->
+            "${x.routineTitle}: tried \"${x.change.take(80)}\" from ${x.startDate} (${x.status}). " + experimentResult(x, dao.routines().firstOrNull { it.id == x.routineId }, x.routineId?.let { dao.sessionsOfRoutine(it) }.orEmpty(), today)
+        })
 }

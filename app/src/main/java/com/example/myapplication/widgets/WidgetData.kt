@@ -1,7 +1,10 @@
 package com.example.myapplication.widgets
 
 import android.content.Context
+import com.example.myapplication.data.ActivitySessionEntity
 import com.example.myapplication.data.AppDatabase
+import com.example.myapplication.data.TimeBlockEntity
+import com.example.myapplication.rhythm.dayBounds
 import com.example.myapplication.data.TodoEntity
 import com.example.myapplication.data.WorkoutSessionEntity
 import com.example.myapplication.events.isoDay
@@ -62,17 +65,38 @@ fun usualMinutes(sessions: List<WorkoutSessionEntity>): Int? =
 // ---------------------------------------------------------------- what each widget shows
 
 class TaskLine(val id: String, val title: String, val meta: String, val late: Boolean, val done: Boolean)
-class TodayData(val hello: String, val day: String, val longDay: String, val tasks: List<TaskLine>, val done: Int, val total: Int)
+/** [rhythm]: the Life Rhythm line, what's on now or next today, or null. */
+class TodayData(val hello: String, val day: String, val longDay: String, val tasks: List<TaskLine>, val done: Int, val total: Int, val rhythm: String? = null)
+
+/**
+ * What's on in Life Rhythm: the activity being recorded, else today's plan under way or coming next, with the minute the line goes stale.
+ * Plans already started (done or not) are passed over, so a finished one never shows as "next".
+ */
+fun rhythmLine(blocks: List<TimeBlockEntity>, open: ActivitySessionEntity?, started: Set<String>, nowMin: Int): Pair<String?, Int?> {
+    if (open != null) return (if (open.pausedAt != null) "Paused: ${open.title}" else "Now: ${open.title} · since ${timeLabel(minuteOfDay(open.startAt))}") to null
+    val b = blocks.filter { !it.skipped && it.id !in started && it.endMin > nowMin }.minByOrNull { it.startMin } ?: return null to null
+    return if (b.startMin <= nowMin) "Planned now: ${b.title} · until ${timeLabel(b.endMin % (24 * 60))}" to b.endMin else "Next: ${b.title} · ${timeLabel(b.startMin)}" to b.startMin
+}
 
 suspend fun loadToday(ctx: Context): TodayData {
-    val now = System.currentTimeMillis(); val today = isoDay(now)
-    val all = AppDatabase.get(ctx).todos().all()
+    val now = System.currentTimeMillis(); val today = isoDay(now); val db = AppDatabase.get(ctx)
+    val all = db.todos().all()
+    val rhythm = rhythmLine(db.rhythm().blocksBetween(today, com.example.myapplication.dashboard.plusDays(today, 1)), db.rhythm().open().maxByOrNull { it.startAt },
+        db.rhythm().sessionsBetween(dayBounds(today).first, now + 1).mapNotNull { it.blockId }.toSet(), minuteOfDay(now)).first
     val done = dayProgress(all, today, today).done.size
     fun day(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now))
     return TodayData(greeting(now), day("EEE d MMM"), day("EEEE d MMMM"), widgetTasks(all, now).take(3).map { t ->
         val late = isOverdue(t, now)
         TaskLine(t.id, t.title, if (late) "Overdue" else if (t.dueHasTime && t.dueAt != null && isoDay(t.dueAt) == today) timeLabel(minuteOfDay(t.dueAt)) else "Today", late, t.completedAt != null)
-    }, done, done + forToday(all, now).size)
+    }, done, done + forToday(all, now).size, rhythm)
+}
+
+/** When the Life Rhythm line changes by itself (a plan starts or ends), so the widget clock can wake then and not before. */
+suspend fun nextRhythmChange(ctx: Context, now: Long): Long? {
+    val today = isoDay(now); val dao = AppDatabase.get(ctx).rhythm()
+    val min = rhythmLine(dao.blocksBetween(today, com.example.myapplication.dashboard.plusDays(today, 1)), dao.open().maxByOrNull { it.startAt },
+        dao.sessionsBetween(dayBounds(today).first, now + 1).mapNotNull { it.blockId }.toSet(), minuteOfDay(now)).second ?: return null
+    return dayBounds(today).first + min * 60_000L // shortcut: off by an hour on a DST-change day, which only redraws early or late once
 }
 
 enum class Dot { Kept, Today, Planned, Plain }
