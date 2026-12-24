@@ -46,6 +46,7 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging { resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md") } // shipped by both android-mail and android-activation
     sourceSets["androidTest"].assets.directories.add("$projectDir/schemas") // exported Room schemas, read by MigrationTestHelper
 }
 
@@ -69,8 +70,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.jsoup)
+    implementation(libs.android.mail) // Gmail over IMAP
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
+    testImplementation(libs.greenmail) // in-memory IMAP server
     testImplementation(libs.org.json) // android.jar org.json is stubbed in JVM unit tests
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

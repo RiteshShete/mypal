@@ -92,4 +92,13 @@ class MigrationTest {
             it.moveToFirst(); assertEquals(3, it.getInt(0)); assertEquals(4, it.getInt(1)); assertEquals(true, it.isNull(2)); assertEquals(true, it.isNull(3))
         }
     }
+
+    @Test fun migrates19To20KeepingTodosWithNoGmail() {
+        helper.createDatabase("migration-test-9", 19).apply {
+            execSQL("INSERT INTO todos (id, title, dueHasTime, priority, onToday, createdAt, updatedAt) VALUES ('t1', 'hello', 0, 0, 0, 1, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-9", 20, true, MIGRATION_19_20)
+        listOf("todos" to 1, "email_account" to 0, "emails" to 0).forEach { (t, n) -> db.query("SELECT COUNT(*) FROM $t").use { it.moveToFirst(); assertEquals(t, n, it.getInt(0)) } }
+    }
 }

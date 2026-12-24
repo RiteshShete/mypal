@@ -63,7 +63,7 @@ import com.example.myapplication.ui.theme.Spacing
 import com.example.myapplication.ui.theme.ThemeMode
 
 private val SECTIONS = linkedMapOf("profile" to "Profile", "interests" to "Interests", "learning" to "Learning preferences", "appearance" to "Appearance",
-    "notifications" to "Notifications", "diagnostics" to "Notification centre", "workout" to "Workout reminders", "app" to "App settings")
+    "notifications" to "Notifications", "diagnostics" to "Notification centre", "workout" to "Workout reminders", "gmail" to "Gmail", "app" to "App settings")
 
 /** Profile and settings: a list of sections, each a sub-screen. Opened from the avatar in the top bar; Back goes sub-screen, then app. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +89,7 @@ fun ProfileHost(mode: ThemeMode, onMode: (ThemeMode) -> Unit, startAt: String? =
                         "notifications" -> NotificationPrefs(onOpenReminders, onOpenMood) { section = "diagnostics" }
                         "diagnostics" -> ReminderDiagnostics()
                         "workout" -> WorkoutPrefs(onOpenWorkouts)
+                        "gmail" -> GmailSettings()
                         "app" -> AppSettings()
                     }
                 }
@@ -122,6 +123,7 @@ private fun ProfileHome(open: (String) -> Unit) {
             SettingsRow(AppIcons.Brightness6, "Appearance", "System, light or dark") { open("appearance") }; SettingsDivider()
             SettingsRow(AppIcons.Notifications, "Notifications", "Reminders, check-ins and quiet hours") { open("notifications") }; SettingsDivider()
             SettingsRow(AppIcons.FitnessCenter, "Workout reminders", "On or off, and your schedule") { open("workout") }; SettingsDivider()
+            SettingsRow(AppIcons.Mail, "Gmail", "Connect your inbox, read-only") { open("gmail") }; SettingsDivider()
             SettingsRow(AppIcons.Settings, "App settings", "Model, developer tools, about") { open("app") }
         }
     }

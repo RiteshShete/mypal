@@ -94,13 +94,14 @@ Widgets follow light and dark mode and resize. They update when you act in the a
 ## Privacy
 - All data is stored on the phone, in a Room database and app preferences.
 - AI runs on the phone with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM). Mood, activity and task history are never sent to an external API.
-- The app uses the internet only to fetch link previews for items you share or save.
+- The app uses the internet only to fetch link previews for items you share or save and, if you connect it, to read your Gmail inbox directly from Google.
+- **Gmail (optional, Profile → Gmail)** connects with a Google app password over IMAP. myPal opens the inbox read-only and keeps only the sender, subject and date. Those and the app password are encrypted with a key held by the phone. Disconnecting deletes all of it. An app password itself allows full mail access, so remove it in your Google account when you stop using it.
 
 ## Tech stack
 - Kotlin 2.4, Jetpack Compose (Material 3)
 - Room (database), WorkManager (background work), Glance (widgets)
 - LiteRT-LM 0.20.1 (on-device model)
-- jsoup (link previews)
+- jsoup (link previews), JavaMail for Android (Gmail over IMAP)
 - minSdk 24, targetSdk 37, Java 11
 
 ## Building from source

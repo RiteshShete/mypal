@@ -363,7 +363,7 @@ interface MoodDao {
 // Schemas are exported to app/schemas from v11, and MigrationTest (androidTest) runs against them: add a test for every new migration.
 // shortcut: v1->v2 .. v9->v10 were only checked by upgrading a real install; v10->v11 has not been run against a real v10 database yet.
 @Database(entities = [ResourceEntity::class, InterestEntity::class, ChatMessageEntity::class, LearningTaskEntity::class, EventEntity::class, ReminderEntity::class, TodoEntity::class, WorkoutSlotEntity::class, WorkoutSessionEntity::class, MoodEntryEntity::class, ReminderLogEntity::class,
-    TimeBlockEntity::class, ActivitySessionEntity::class, DailyReflectionEntity::class, RoutineEntity::class, RoutineExperimentEntity::class, WeeklyInsightEntity::class], version = 19, exportSchema = true)
+    TimeBlockEntity::class, ActivitySessionEntity::class, DailyReflectionEntity::class, RoutineEntity::class, RoutineExperimentEntity::class, WeeklyInsightEntity::class, EmailAccountEntity::class, EmailEntity::class], version = 20, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun todos(): TodoDao
     abstract fun workouts(): WorkoutDao
@@ -375,11 +375,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun events(): EventDao
     abstract fun reminders(): ReminderDao
     abstract fun rhythm(): RhythmDao
+    abstract fun emails(): EmailDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "app.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).build().also { instance = it }
+            instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "app.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20).build().also { instance = it }
         }
     }
 }
@@ -537,6 +538,15 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
             db.execSQL("ALTER TABLE $t ADD COLUMN clarity INTEGER")
             db.execSQL("ALTER TABLE $t ADD COLUMN fulfilment INTEGER")
         }
+    }
+}
+
+/** Gmail connection: new tables only. */
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS email_account (address TEXT NOT NULL, secret TEXT NOT NULL, uidValidity INTEGER NOT NULL, lastUid INTEGER NOT NULL, " +
+            "lastSyncAt INTEGER NOT NULL, lastError TEXT, PRIMARY KEY(address))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS emails (messageId TEXT NOT NULL, uid INTEGER NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, receivedAt INTEGER NOT NULL, PRIMARY KEY(messageId))")
     }
 }
 

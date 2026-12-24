@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Gmail connection** (Profile → Gmail): read-only inbox sync with an app password, by hand or about every 6 hours.
+
 ## 1.0.0 (19 Dec 2026)
 
 First public release.
