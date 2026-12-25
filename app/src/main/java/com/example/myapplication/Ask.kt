@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import androidx.compose.material3.Button
 import com.example.myapplication.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -35,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.example.myapplication.ai.askAboutMe
+import com.example.myapplication.ai.askEmail
 import com.example.myapplication.ai.askLibrary
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.ui.theme.AppTheme
@@ -66,7 +68,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.util.Calendar
 
 /** Chat look: a thin view over the shared tokens so existing call sites keep working. */
 class ChatPalette(val bg: Color, val bubble: Color, val composer: Color, val border: Color, val ink: Color, val muted: Color)
@@ -75,6 +76,13 @@ class ChatPalette(val bg: Color, val bubble: Color, val composer: Color, val bor
 fun chatPalette(): ChatPalette {
     val c = AppTheme.colors
     return ChatPalette(c.background, c.track, c.surface, c.border, c.textPrimary, c.textSecondary)
+}
+
+/** What a question is answered from. */
+private enum class AskFrom(val label: String, val hint: String, val prompt: String, val privacy: String) {
+    Saved("Saved items", "Ask about anything you've saved.", "Ask your library…", "Private, answers only from your saved items"),
+    Days("My days", "Ask about your days, like “How should I plan tomorrow?”", "Ask about your days…", "Private, answers only from what you logged"),
+    Mail("Email", "Ask about your email, like “What interviews do I have this week?”", "Ask about your email…", "Private, answers only from your synced emails"),
 }
 
 /** Chat grounded in saved items: each question retrieves the best 3 and the local model answers only from them. */
@@ -89,7 +97,7 @@ fun AskScreen(onClose: (() -> Unit)? = null) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    var aboutMe by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) } // your saved items, or what you logged
+    var from by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(AskFrom.Saved) }
 
     LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size) }
 
@@ -109,8 +117,8 @@ fun AskScreen(onClose: (() -> Unit)? = null) {
         if (messages.isEmpty() && !busy) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.AutoAwesome, null, Modifier.size(40.dp), tint = p.ink)
-                Text(greeting(), Modifier.padding(top = 16.dp), color = p.ink, style = MaterialTheme.typography.headlineMedium)
-                Text(if (aboutMe) "Ask about your days, like “How should I plan tomorrow?”" else "Ask about anything you've saved.",
+                Text(greeting(System.currentTimeMillis()), Modifier.padding(top = 16.dp), color = p.ink, style = MaterialTheme.typography.headlineMedium)
+                Text(from.hint,
                     Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), color = p.muted, fontSize = 14.sp)
             }
         } else {
@@ -129,26 +137,26 @@ fun AskScreen(onClose: (() -> Unit)? = null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.composer)
             .border(1.dp, p.border, RoundedCornerShape(24.dp)).padding(start = 4.dp, end = 10.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(false to "Saved items", true to "My days").forEach { (m, label) ->
-                    AssistChip(onClick = { aboutMe = m }, label = { Text(label, fontSize = 13.sp, color = p.ink) },
-                        modifier = Modifier.semantics { selected = aboutMe == m },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = if (aboutMe == m) p.bubble else Color.Transparent),
+                AskFrom.entries.forEach { m ->
+                    AssistChip(onClick = { from = m }, label = { Text(m.label, fontSize = 13.sp, color = p.ink) },
+                        modifier = Modifier.semantics { selected = from == m },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = if (from == m) p.bubble else Color.Transparent),
                         border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = p.border))
                 }
             }
             TextField(input, { input = it }, Modifier.fillMaxWidth(), enabled = !busy, maxLines = 4,
-                placeholder = { Text(if (aboutMe) "Ask about your days…" else "Ask your library…", color = p.muted) },
+                placeholder = { Text(from.prompt, color = p.muted) },
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
                     focusedTextColor = p.ink, unfocusedTextColor = p.ink, disabledTextColor = p.muted, cursorColor = p.ink))
             Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (aboutMe) "Private, answers only from what you logged" else "Private, answers only from your saved items", Modifier.weight(1f), color = p.muted, fontSize = 12.sp)
+                Text(from.privacy, Modifier.weight(1f), color = p.muted, fontSize = 12.sp)
                 IconButton(enabled = !busy && input.isNotBlank(), colors = IconButtonDefaults.iconButtonColors(
                     containerColor = p.ink, contentColor = p.bg, disabledContainerColor = p.bubble, disabledContentColor = p.muted),
                     onClick = {
-                        val q = input; val me = aboutMe; input = ""; busy = true
-                        scope.launch { withContext(Dispatchers.IO) { runCatching { if (me) askAboutMe(ctx, q) else askLibrary(ctx, q) } }; busy = false }
+                        val q = input; val source = from; input = ""; busy = true
+                        scope.launch { withContext(Dispatchers.IO) { runCatching { when (source) { AskFrom.Saved -> askLibrary(ctx, q); AskFrom.Days -> askAboutMe(ctx, q); AskFrom.Mail -> askEmail(ctx, q) } } }; busy = false }
                     }) { Icon(AppIcons.ArrowUpward, "Send") }
             }
         }
@@ -158,14 +166,8 @@ fun AskScreen(onClose: (() -> Unit)? = null) {
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear this chat?") },
         text = { Text("This deletes the conversation only. Your saved items are not affected.") },
-        confirmButton = { TextButton(onClick = { confirmClear = false; scope.launch(Dispatchers.IO) { chat.clear() } }) { Text("Clear") } },
+        confirmButton = { Button(onClick = { confirmClear = false; scope.launch(Dispatchers.IO) { chat.clear() } }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
-}
-
-private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 0..11 -> "Good morning"
-    in 12..16 -> "Good afternoon"
-    else -> "Good evening"
 }
 
 /** You: small grey bubble on the right. Assistant: plain text, faint copy action, quiet source links. */
@@ -180,7 +182,8 @@ private fun Message(m: ChatMessageEntity, p: ChatPalette, ctx: Context) {
         return
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(m.text, color = p.ink, fontSize = 15.sp, lineHeight = 22.sp)
+        val text = remember(m.id) { if (m.role == "mail") com.example.myapplication.email.Vault.decrypt(m.text) ?: "This answer can no longer be read on this phone." else m.text }
+        Text(text, color = p.ink, fontSize = 15.sp, lineHeight = 22.sp)
         val sources = runCatching { JSONArray(m.sourcesJson ?: "[]") }.getOrDefault(JSONArray())
         if (sources.length() > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (i in 0 until sources.length()) {
@@ -193,7 +196,7 @@ private fun Message(m: ChatMessageEntity, p: ChatPalette, ctx: Context) {
             }
         }
         IconButton(onClick = {
-            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("answer", m.text))
+            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("answer", text))
         }, Modifier.size(32.dp)) { Icon(AppIcons.ContentCopy, "Copy answer", Modifier.size(16.dp), tint = p.muted.copy(alpha = 0.7f)) }
     }
 }

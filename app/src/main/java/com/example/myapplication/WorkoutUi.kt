@@ -1,5 +1,9 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.PickerButton
+import com.example.myapplication.ui.components.MoreButton
+import com.example.myapplication.ui.components.tapRow
 import androidx.compose.foundation.horizontalScroll
 import com.example.myapplication.ui.theme.AppIcons
 import androidx.compose.foundation.background
@@ -11,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,13 +40,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -116,7 +118,7 @@ internal fun TimeDialog(initialMinutes: Int, onPick: (Int) -> Unit, onDismiss: (
     val ctx = LocalContext.current
     val state = rememberTimePickerState(initialMinutes / 60, initialMinutes % 60, android.text.format.DateFormat.is24HourFormat(ctx))
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, shape = Radius.xl, containerColor = AppTheme.colors.surface, text = { TimePicker(state) },
-        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text("OK") } },
+        confirmButton = { Button(onClick = { onPick(state.hour * 60 + state.minute) }) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
@@ -197,7 +199,7 @@ fun WorkoutsScreen(openLog: String? = null, onBack: () -> Unit) {
                         if (i > 0) SettingsDivider()
                         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = AppTheme.colors.textPrimary)
-                            if (slot != null) TextButton(onClick = { timeFor = dow }) { Text(timeLabel(slot.minutes)) }
+                            if (slot != null) PickerButton(timeLabel(slot.minutes)) { timeFor = dow }
                             Switch(slot != null, { v -> scope.launch(Dispatchers.IO) { setSlot(ctx, dow, if (v) (slots.firstOrNull()?.minutes ?: 7 * 60) else null) } })
                         }
                     }
@@ -252,7 +254,7 @@ private fun TodayWorkoutActions(todaySessions: List<WorkoutSessionEntity>, today
 private fun SessionCard(s: WorkoutSessionEntity, onClick: () -> Unit) {
     val c = AppTheme.colors
     val tint = if (s.status == STATUS_DONE) c.successTint else c.category(com.example.myapplication.ui.theme.Category.Messages)
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = Radius.large, color = c.surface, border = BorderStroke(1.dp, c.border)) {
+    Surface(Modifier.fillMaxWidth().tapRow("Edit", onClick), shape = Radius.large, color = c.surface, border = BorderStroke(1.dp, c.border)) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(dateLabel(s.date), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
@@ -325,7 +327,7 @@ fun WorkoutLogSheet(initial: WorkoutSessionEntity?, defaultDate: String, onDismi
     if (pickDate) {
         val st = rememberDatePickerState()
         DatePickerDialog(onDismissRequest = { pickDate = false }, confirmButton = {
-            TextButton(onClick = { st.selectedDateMillis?.let { date = isoDay(it, TimeZone.getTimeZone("UTC")) }; pickDate = false }) { Text("OK") } // the picker returns UTC midnight of the chosen day
+            Button(onClick = { st.selectedDateMillis?.let { date = isoDay(it, TimeZone.getTimeZone("UTC")) }; pickDate = false }) { Text("OK") } // the picker returns UTC midnight of the chosen day
         }, dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } }) { DatePicker(st) }
     }
     if (pickTime) TimeDialog(time ?: 18 * 60, { time = it; pickTime = false }, { pickTime = false })
@@ -344,7 +346,7 @@ internal fun TodayWorkoutBlock(slots: List<WorkoutSlotEntity>, sessions: List<Wo
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Workout", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            TextButton(onClick = onOpen) { Text("Open") }
+            MoreButton("Open", onClick = onOpen)
         }
         if (slot != null) Text("Scheduled for ${timeLabel(slot.minutes)}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         TodayWorkoutActions(sessions.filter { it.date == today }, today, onDetails = { details = true }, onEdit = { editing = it })

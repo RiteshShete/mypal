@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.app.NotificationManager
@@ -19,9 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

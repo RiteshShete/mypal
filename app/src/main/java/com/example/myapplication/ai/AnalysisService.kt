@@ -6,7 +6,7 @@ import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.ResourceEntity
 import com.example.myapplication.events.buildEvent
 import com.example.myapplication.events.buildEventPrompt
-import com.example.myapplication.events.detectEventKind
+import com.example.myapplication.events.eventKindOf
 import com.example.myapplication.events.eventCorpus
 import com.example.myapplication.events.keepingUserState
 import com.example.myapplication.events.parseEventFields
@@ -39,7 +39,7 @@ fun analyseResource(ctx: Context, id: String): AnalysisOutcome = synchronized(in
     if (!SpikeModel.isReady(ctx)) return AnalysisOutcome.NO_MODEL // stays pending until a model is installed
 
     val attempts = r.analysisAttempts + 1
-    val eventKind = detectEventKind(eventCorpus(r), com.example.myapplication.events.isoDay(r.createdAt)) // rules only: cheap, no model
+    val eventKind = eventKindOf(eventCorpus(r), com.example.myapplication.events.isoDay(r.createdAt)) // rules only: cheap, no model
     val generated = runCatching { generate(ctx, r, eventKind) }.getOrNull()
     val analysis = generated?.analysis
     if (analysis == null) {

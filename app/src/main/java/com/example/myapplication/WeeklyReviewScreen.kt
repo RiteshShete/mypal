@@ -1,5 +1,9 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -39,6 +42,8 @@ import com.example.myapplication.dashboard.plusDays
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.WeeklyInsightEntity
 import com.example.myapplication.events.isoDay
+import com.example.myapplication.email.emailWeek
+import com.example.myapplication.email.observeMail
 import com.example.myapplication.insights.Insight
 import com.example.myapplication.insights.dayName
 import com.example.myapplication.insights.loadWeek
@@ -52,6 +57,7 @@ import com.example.myapplication.ui.theme.AppIcons
 import com.example.myapplication.ui.theme.AppTheme
 import com.example.myapplication.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -74,7 +80,7 @@ fun WeeklyReviewScreen(onBack: () -> Unit) {
     val review by produceState<Review?>(null, week, marks) {
         value = withContext(Dispatchers.IO) {
             val w = loadWeek(ctx, week)
-            Review(weeklyReview(w, today, now) + longerTermPatterns(learnedPatterns(ctx, now)), AppDatabase.get(ctx).rhythm().insight(week))
+            Review(weeklyReview(w, today, now) + emailWeek(observeMail(ctx).first(), w.from, w.to) + longerTermPatterns(learnedPatterns(ctx, now)), AppDatabase.get(ctx).rhythm().insight(week))
         }
     }
     val hidden = remember(week, marks) { Prefs.reviewHidden(ctx, week) }
@@ -109,7 +115,7 @@ fun WeeklyReviewScreen(onBack: () -> Unit) {
                         Column(Modifier.padding(Spacing.lg)) {
                             Text("Your note for this week", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                             Text(r.stored?.userNote ?: "None yet.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
-                            TextButton(onClick = { noting = true }) { Text(if (r.stored?.userNote == null) "Add a note" else "Edit note") }
+                            ActionButton(if (r.stored?.userNote == null) "Add a note" else "Edit note", AppIcons.Edit) { noting = true }
                         }
                     }
                 }
@@ -125,7 +131,7 @@ fun WeeklyReviewScreen(onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { noting = false }, title = { Text("Note for ${dayName(week)} week") },
             text = { OutlinedTextField(note, { note = it }, label = { Text("Your note") }) },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     val stored = review?.stored; noting = false
                     scope.launch {
                         withContext(Dispatchers.IO) {

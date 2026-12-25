@@ -1,5 +1,8 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.AltButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.horizontalScroll
 import com.example.myapplication.ui.theme.AppIcons
@@ -26,11 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -132,8 +133,9 @@ private fun EventPage(r: ResourceEntity, e: EventEntity, now: Long, modifier: Mo
             textDecoration = if (status == EventStatus.Cancelled) TextDecoration.LineThrough else null)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             when (e.attendance) {
-                null, "not_attending" -> OutlinedButton(onClick = { io { setIntent(ctx, e, "saved") } }) { Icon(AppIcons.BookmarkBorder, null, Modifier.padding(end = 6.dp)); Text("Save") }
-                "saved" -> Button(onClick = { io { setIntent(ctx, e, null) } }) { Icon(AppIcons.Bookmark, null, Modifier.padding(end = 6.dp)); Text("Saved") }
+                null, "not_attending", "saved" -> (e.attendance == "saved").let { saved ->
+                    FilterChip(saved, { io { setIntent(ctx, e, if (saved) null else "saved") } }, { Text(if (saved) "Saved" else "Save") }, leadingIcon = { Icon(if (saved) AppIcons.Bookmark else AppIcons.BookmarkBorder, null, Modifier.size(18.dp)) })
+                }
                 else -> StateChip(eventStage(e, false).label, AppIcons.HowToReg, c.successTint.bg, c.successTint.fg) // a status, not a button: interested / registered / attended are set below
             }
             if (isActionable(status)) {
@@ -152,7 +154,7 @@ private fun EventPage(r: ResourceEntity, e: EventEntity, now: Long, modifier: Mo
         EventDetail(e, now, showStatus = false) { io { dismissEvent(ctx, r) }; onClosed() }
         EventReminders(r, e, now)
         EventReflectionBlock(r, e, now)
-        OutlinedButton(onClick = { editing = true }) { Text("Edit details") }
+        AltButton("Edit details", AppIcons.Edit) { editing = true }
         EventTypePicker(e.kind) { k -> io { setEventType(ctx, r, k) } }
     }
     if (editing) EventEditSheet(e) { editing = false }

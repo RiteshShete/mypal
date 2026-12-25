@@ -37,6 +37,8 @@ import com.example.myapplication.mood.saveMood
 import com.example.myapplication.profile.Prefs
 import com.example.myapplication.todo.PRIORITY_HIGH
 import com.example.myapplication.todo.addProgress
+import com.example.myapplication.email.answerMailAlert
+import com.example.myapplication.email.draft
 import com.example.myapplication.todo.rescheduleTodo
 import com.example.myapplication.todo.setTodoDone
 import com.example.myapplication.tomorrowAt
@@ -60,6 +62,7 @@ private const val CH_LEARNING = "learning_reminders"
 private const val CH_TODO = "task_alerts"
 private const val CH_WORKOUT = "workout_alerts"
 private const val CH_CHECKIN = "checkin_reminders"
+private const val CH_EMAIL = "email_alerts"
 private const val GROUP_HELD = "held_overnight"
 private const val HELD_SUMMARY_ID = 1
 private const val HELD_BURST_MS = 5 * 60_000L
@@ -106,14 +109,15 @@ fun ensureChannels(ctx: Context) {
     channel(CH_WORKOUT, "Workout reminders", "Your scheduled workout days", NotificationManager.IMPORTANCE_HIGH, "workout_reminders")
     channel(CH_LEARNING, "Learning reminders", "Saved items, learning tasks and follow-ups", NotificationManager.IMPORTANCE_DEFAULT)
     channel(CH_CHECKIN, "Check-ins", "Morning and evening mood check-ins, if you turn them on", NotificationManager.IMPORTANCE_DEFAULT)
+    channel(CH_EMAIL, "Email alerts", "Interviews, offers and deadlines found in your Gmail", NotificationManager.IMPORTANCE_DEFAULT)
 }
 
 fun notificationsAllowed(ctx: Context) = NotificationManagerCompat.from(ctx).areNotificationsEnabled() &&
     (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
 /** Pref key for a reminder kind. */
-private fun channelKey(kind: String) = when { isEventKind(kind) -> "events"; kind == KIND_TODO || kind == KIND_TEST -> "tasks"; kind == KIND_WORKOUT -> "workout"; kind == KIND_CHECKIN -> "checkin"; else -> "learning" }
-fun channelId(kind: String) = when (channelKey(kind)) { "events" -> CH_EVENTS; "tasks" -> CH_TODO; "workout" -> CH_WORKOUT; "checkin" -> CH_CHECKIN; else -> CH_LEARNING }
+private fun channelKey(kind: String) = when { isEventKind(kind) -> "events"; kind == KIND_TODO || kind == KIND_TEST -> "tasks"; kind == KIND_WORKOUT -> "workout"; kind == KIND_CHECKIN -> "checkin"; kind == KIND_EMAIL -> "gmail"; else -> "learning" }
+fun channelId(kind: String) = when (channelKey(kind)) { "events" -> CH_EVENTS; "tasks" -> CH_TODO; "workout" -> CH_WORKOUT; "checkin" -> CH_CHECKIN; "gmail" -> CH_EMAIL; else -> CH_LEARNING }
 
 const val SWITCHED_OFF = "Switched off in myPal's notification settings"
 
@@ -152,11 +156,11 @@ private suspend fun build(ctx: Context, rem: ReminderEntity, e: EventEntity?, pa
     val b = NotificationCompat.Builder(ctx, channelId(rem.kind)).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(rem.title)
         .setContentIntent(openIntent(ctx, rem, screenFor(rem))).setDeleteIntent(tapIntent(ctx, rem, ACTION_DISMISSED)).setAutoCancel(true).setOnlyAlertOnce(true)
         .setCategory(if (isEventKind(rem.kind)) NotificationCompat.CATEGORY_EVENT else NotificationCompat.CATEGORY_REMINDER)
-        .setPriority(if (channelId(rem.kind) in setOf(CH_LEARNING, CH_CHECKIN)) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH) // Android 7; newer ones use the channel
+        .setPriority(if (channelId(rem.kind) in setOf(CH_LEARNING, CH_CHECKIN, CH_EMAIL)) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH) // Android 7; newer ones use the channel
         // A locked phone set to hide sensitive content shows only this
         .setVisibility(if (Prefs.lockDetails(ctx)) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
         .setPublicVersion(NotificationCompat.Builder(ctx, channelId(rem.kind)).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("myPal")
-            .setContentText(when (channelKey(rem.kind)) { "events" -> "Event reminder"; "tasks" -> "Task reminder"; "workout" -> "Workout reminder"; "checkin" -> "Check-in"; else -> "Learning reminder" }).build())
+            .setContentText(when (channelKey(rem.kind)) { "events" -> "Event reminder"; "tasks" -> "Task reminder"; "workout" -> "Workout reminder"; "checkin" -> "Check-in"; "gmail" -> "Email alert"; else -> "Learning reminder" }).build())
     fun button(label: String, action: String, extra: Int = 0) = b.addAction(0, label, tapIntent(ctx, rem, action, extra))
     fun opens(label: String, target: String) = b.addAction(0, label, openIntent(ctx, rem, target))
     val snooze = Prefs.snoozeMinutes(ctx); val snoozeLabel = "Snooze " + snoozeText(snooze)
@@ -210,6 +214,7 @@ private suspend fun build(ctx: Context, rem: ReminderEntity, e: EventEntity?, pa
             } else button("Start learning", ACTION_START)
             button("Completed", ACTION_DONE); button("Remind later", ACTION_SNOOZE)
         }
+        rem.kind == KIND_EMAIL -> { button("Add to Today", ACTION_START); button(snoozeLabel, ACTION_SNOOZE); button("Handled", ACTION_DONE) }
         else -> { button(snoozeLabel, ACTION_SNOOZE); opens("Reschedule", "reschedule") }
     }
     return b.setContentText(note ?: text)
@@ -223,6 +228,7 @@ private suspend fun reminderText(ctx: Context, rem: ReminderEntity, e: EventEnti
     KIND_EVENT_REG -> "Registration deadline " + (e?.registrationDeadline ?: "soon")
     KIND_FOLLOW_UP -> "What will you take from this and apply?"
     KIND_TODO -> "This task is due"
+    KIND_EMAIL -> com.example.myapplication.email.mailForAlert(ctx, rem.id)?.let { m -> listOfNotNull(dueLabel(m.draft(), System.currentTimeMillis()), "From " + com.example.myapplication.email.senderName(m.sender)).joinToString(" · ") } ?: "From your email"
     KIND_WORKOUT -> "Ready when you are" + (usualMinutes(AppDatabase.get(ctx).workouts().sessions())?.let { ". Usually about $it min" } ?: "")
     KIND_TEST -> "It works: reminders can reach you."
     else -> "Time to look at this"
@@ -318,6 +324,7 @@ private suspend fun handle(ctx: Context, id: String, action: String, extra: Int,
         ACTION_DONE -> finish("Completed") {
             when (rem.kind) {
                 KIND_WORKOUT -> answerWorkout(ctx, dateOfReminder(id), STATUS_DONE)
+                KIND_EMAIL -> answerMailAlert(ctx, id, addToToday = false)
                 KIND_LEARNING -> taskForReminder(ctx, rem.taskId, rem.resourceId, create = true)?.takeIf { it.status != "completed" }
                     ?.let { saveReflection(ctx, it, Reflection(true, it.understood, it.applied, it.takeaway, it.applyNote)); reconcileReminders(ctx) }
                 else -> rem.taskId?.let { setTodoDone(ctx, it, true) }
@@ -326,6 +333,7 @@ private suspend fun handle(ctx: Context, id: String, action: String, extra: Int,
         ACTION_PARTIAL -> finish("Partly done") { answerWorkout(ctx, dateOfReminder(id), STATUS_PARTIAL) }
         ACTION_SKIP -> finish("Skipped") { if (rem.kind == KIND_WORKOUT) answerWorkout(ctx, dateOfReminder(id), STATUS_SKIPPED) else db.reminders().markNotIgnored(id) }
         ACTION_START -> {
+            if (rem.kind == KIND_EMAIL) return finish("Added to Today") { answerMailAlert(ctx, id, addToToday = true) }
             if (rem.kind == KIND_WORKOUT) startWorkout(ctx, now) else taskForReminder(ctx, rem.taskId, rem.resourceId, create = true)?.let { startTask(ctx, it) }
             track(ctx, rem, LOG_ACTED, rem.fireAt, "Started", once = true)
             redraw(ctx, rem)

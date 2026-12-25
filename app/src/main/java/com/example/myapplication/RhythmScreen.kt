@@ -1,7 +1,13 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.AltButton
+import com.example.myapplication.ui.components.PickerButton
+import com.example.myapplication.ui.components.DeleteButton
+import com.example.myapplication.ui.components.tapRow
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,12 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -183,14 +188,14 @@ fun RhythmScreen(onBack: () -> Unit) {
                                 Text("Why: ${a.why}", style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
                                 Text("Based on ${a.basis.removePrefix("From ").replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                                 Row {
-                                    TextButton(onClick = { accepting = a }) { Text("Accept") }
+                                    ActionButton("Accept", AppIcons.Check) { accepting = a }
                                     TextButton(onClick = { answerAdvice(ctx, a, ADVICE_REJECTED); marks++ }) { Text("Not for me") }
                                     TextButton(onClick = { answerAdvice(ctx, a, "later:$today"); marks++ }) { Text("Not now") }
                                 }
                             }
                         }
                         if (list != null && Prefs.restAsked(ctx) != today)
-                            TextButton(onClick = { Prefs.setRestAsked(ctx, today); marks++ }) { Text("I need more rest") }
+                            AltButton("I need more rest") { Prefs.setRestAsked(ctx, today); marks++ }
                     }
                 }
             }
@@ -220,17 +225,17 @@ fun RhythmScreen(onBack: () -> Unit) {
             }
             item { Heading("This week so far") }
             item { SettingsGroup { Text(thisWeek ?: "…", Modifier.padding(Spacing.lg), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary) } }
-            item { TextButton(onClick = { reviewing = true }) { Text("Open the weekly review") } }
+            item { AltButton("Open the weekly review", AppIcons.CalendarMonth) { reviewing = true } }
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Heading("Routines", Modifier.weight(1f))
-                    TextButton(onClick = { editing = RoutineEntity(UUID.randomUUID().toString(), "", CAT_FOCUS, 9 * 60, 10 * 60, 0x1f, active = true, createdAt = 0, updatedAt = 0) }) { Text("+ Routine") }
+                    ActionButton("Add routine", AppIcons.Add) { editing = RoutineEntity(UUID.randomUUID().toString(), "", CAT_FOCUS, 9 * 60, 10 * 60, 0x1f, active = true, createdAt = 0, updatedAt = 0) }
                 }
             }
             if (routines.isEmpty()) item { Note("A routine is a block that repeats, like reading at 9 PM on weekdays. It appears on those days by itself, and you can still move or skip a day there.") }
             items(routines, key = { it.id }) { r ->
-                Row(Modifier.fillMaxWidth().clickable { editing = r }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().tapRow("Edit") { editing = r }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(r.title, style = MaterialTheme.typography.bodyLarge, color = if (r.active) c.textPrimary else c.textTertiary)
                         Text("${daysText(r.daysMask)} · ${span(r.startMin, r.endMin)} · ${categoryLabel(r.category)}" + if (r.active) "" else " · paused",
@@ -244,7 +249,7 @@ fun RhythmScreen(onBack: () -> Unit) {
             item { Heading("Experiments") }
             if (experiments.isEmpty()) item { Note("Try a change to a routine for a week or two, then see how often you did it and how it felt, against before. Start one from a routine.") }
             items(experiments, key = { it.id }) { x ->
-                Column(Modifier.fillMaxWidth().clickable { trying = x }.padding(vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().tapRow("Open") { trying = x }.padding(vertical = 8.dp)) {
                     Text(x.change, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
                     Text("${x.routineTitle} · " + when (x.status) { X_KEPT -> "kept"; X_DROPPED -> "dropped"; else -> "until ${x.endDate ?: "you stop it"}" },
                         style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
@@ -254,10 +259,10 @@ fun RhythmScreen(onBack: () -> Unit) {
 
             if (insights.isNotEmpty()) item { Heading("Earlier weeks") }
             items(insights, key = { it.weekStart }) { w ->
-                Column(Modifier.fillMaxWidth().clickable { noting = w }.padding(vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().tapRow("Edit note") { noting = w }.padding(vertical = 8.dp)) {
                     Text(weekLabel(w.weekStart), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                     Text(w.summary, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                    Text(w.userNote?.let { "Your note: $it" } ?: "Add a note", style = MaterialTheme.typography.bodySmall, color = if (w.userNote == null) c.primary else c.textPrimary)
+                    Text(w.userNote?.let { "Your note: $it" } ?: "Add a note", style = MaterialTheme.typography.bodySmall, color = if (w.userNote == null) c.primaryTint.fg else c.textPrimary)
                 }
             }
         }
@@ -272,7 +277,7 @@ fun RhythmScreen(onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { accepting = null }, title = { Text(a.title) },
             text = { Text(changeText(a.change) + " Nothing else changes.") },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     accepting = null
                     scope.launch {
                         val problem = withContext(Dispatchers.IO) { applyChange(ctx, a.change) }
@@ -290,10 +295,13 @@ fun RhythmScreen(onBack: () -> Unit) {
             title = { Text(when (a.kind) { RC_ADD -> "Add “$t”?"; RC_PAUSE -> "Pause “$t”?"; RC_RESUME -> "Turn “$t” back on?"; RC_DELETE -> "Delete “$t”?"; else -> "Apply changes to “$t”?" }) },
             text = { Text(routineChangeText(a.kind, t, a.upcoming)) },
             confirmButton = {
-                TextButton(onClick = {
+                val label = when (a.kind) { RC_ADD -> "Add"; RC_PAUSE -> "Pause"; RC_RESUME -> "Turn on"; RC_DELETE -> "Delete"; else -> "Apply" }
+                val go = {
                     asking = null
                     scope.launch { withContext(Dispatchers.IO) { if (a.kind == RC_DELETE) deleteRoutine(ctx, a.r.id) else saveRoutine(ctx, a.r) }; editing = null }
-                }) { Text(when (a.kind) { RC_ADD -> "Add"; RC_PAUSE -> "Pause"; RC_RESUME -> "Turn on"; RC_DELETE -> "Delete"; else -> "Apply" }, color = if (a.kind == RC_DELETE) c.error else Color.Unspecified) }
+                    Unit
+                }
+                if (a.kind == RC_DELETE) DeleteButton(label, go) else Button(onClick = go) { Text(label) }
             },
             dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } })
     }
@@ -326,9 +334,9 @@ private fun RoutineSheet(r0: RoutineEntity, isNew: Boolean, onTry: (RoutineExper
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CATEGORIES.forEach { cat -> FilterChip(r.category == cat, { r = r.copy(category = cat) }, { Text(categoryLabel(cat)) }) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Time", Modifier.weight(1f), color = c.textSecondary)
-                TextButton(onClick = { picking = "start" }) { Text(timeLabel(r.startMin)) }
+                PickerButton(timeLabel(r.startMin)) { picking = "start" }
                 Text("–")
-                TextButton(onClick = { picking = "end" }) { Text(timeLabel(r.endMin % (24 * 60)) + if (r.endMin > 24 * 60) " +1" else "") }
+                PickerButton(timeLabel(r.endMin % (24 * 60)) + if (r.endMin > 24 * 60) " +1" else "") { picking = "end" }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ROUTINE_DAYS.forEachIndexed { i, d -> val bit = 1 shl i; FilterChip(r.daysMask and bit != 0, { r = r.copy(daysMask = r.daysMask xor bit) }, { Text(d) }) }
@@ -405,7 +413,7 @@ private fun WeekNoteDialog(w: WeeklyInsightEntity, onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(weekLabel(w.weekStart)) }, text = {
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Your note on this week") })
     }, confirmButton = {
-        TextButton(onClick = {
+        Button(onClick = {
             scope.launch(Dispatchers.IO) { AppDatabase.get(ctx).rhythm().upsertInsight(w.copy(userNote = note.trim().take(1000).ifBlank { null })) }; onDismiss()
         }) { Text("Save") }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })

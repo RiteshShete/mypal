@@ -97,6 +97,10 @@ object Prefs {
     fun lockDetails(ctx: Context) = sp(ctx).getBoolean("lock_details", false)
     fun setLockDetails(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("lock_details", on).apply()
 
+    /** Minutes to get to an appointment, as last chosen in a plan. */
+    fun travelMin(ctx: Context) = sp(ctx).getInt("travel_min", 30)
+    fun setTravelMin(ctx: Context, m: Int) = sp(ctx).edit().putInt("travel_min", m).apply()
+
     fun suggestionHidden(ctx: Context, key: String, now: Long) = sp(ctx).getLong("suggest_hide_$key", 0L) > now
     fun hideSuggestion(ctx: Context, key: String, until: Long) = sp(ctx).edit().putLong("suggest_hide_$key", until).apply()
 

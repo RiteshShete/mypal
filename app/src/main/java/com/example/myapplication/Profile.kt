@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.tapRow
+import androidx.compose.foundation.layout.size
 import com.example.myapplication.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.AppDatabase
-import androidx.compose.foundation.clickable
 import com.example.myapplication.recommendations.INTEREST_CATEGORIES
 import com.example.myapplication.recommendations.categoryOf
 import com.example.myapplication.recommendations.effectiveWeight
@@ -67,9 +68,9 @@ fun ProfileScreen() {
         INTEREST_CATEGORIES.forEach { cat ->
             val group = grouped[cat] ?: return@forEach
             item(key = "cat-$cat") {
-                Row(Modifier.fillMaxWidth().clickable { collapsed = if (cat in collapsed) collapsed - cat else collapsed + cat }.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().tapRow(if (cat in collapsed) "Expand" else "Collapse") { collapsed = if (cat in collapsed) collapsed - cat else collapsed + cat }.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     com.example.myapplication.ui.theme.Eyebrow("$cat · ${group.size}", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                    Icon(if (cat in collapsed) AppIcons.ExpandMore else AppIcons.ExpandLess, if (cat in collapsed) "Expand $cat" else "Collapse $cat", tint = MaterialTheme.colorScheme.outline)
+                    Icon(if (cat in collapsed) AppIcons.ExpandMore else AppIcons.ExpandLess, null, tint = MaterialTheme.colorScheme.outline)
                 }
             }
             if (cat !in collapsed) items(group, key = { it.topic }) { i ->

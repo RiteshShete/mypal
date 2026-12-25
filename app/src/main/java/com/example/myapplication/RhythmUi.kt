@@ -1,7 +1,20 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.AltButton
+import com.example.myapplication.ui.components.PickerButton
+import com.example.myapplication.ui.components.MoreButton
+import com.example.myapplication.ui.components.tapRow
+import com.example.myapplication.ui.components.Chevron
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.defaultMinSize
+import com.example.myapplication.ui.theme.AppIcons
+import androidx.compose.foundation.layout.size
+import com.example.myapplication.ui.theme.Spacing
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +39,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -189,7 +201,7 @@ fun DayTimeline(date: String, todayIso: String, now: Long, todos: List<TodoEntit
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (date == todayIso) "Your day" else "Plan for ${dayLabel(date)}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
             TextButton(onClick = { newRecord = true; session = newSession("", CAT_FOCUS, now, start = now - 30 * 60_000L, end = now) }) { Text("Record") }
-            TextButton(onClick = { editing = newBlock(if (date == todayIso) (nowMin + 14) / 15 * 15 else 9 * 60) }) { Text("+ Block") }
+            ActionButton("Add block", AppIcons.Add) { editing = newBlock(if (date == todayIso) (nowMin + 14) / 15 * 15 else 9 * 60) }
         }
         open.forEach { s ->
             OpenSessionRow(s, now, onPause = { io { pauseActivity(ctx, s.id) } }, onResume = { io { resumeActivity(ctx, s.id) } },
@@ -198,7 +210,7 @@ fun DayTimeline(date: String, todayIso: String, now: Long, todos: List<TodoEntit
         rateNext?.let { id -> sessions.find { it.id == id && it.endAt != null && it.rating == null } }?.let { s ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("How did “${s.title.ifBlank { categoryLabel(s.category) }}” feel?", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
-                TextButton(onClick = { rating = s; rateNext = null }) { Text("Rate") }
+                ActionButton("Rate") { rating = s; rateNext = null }
                 TextButton(onClick = { rateNext = null }) { Text("Later") }
             }
         }
@@ -215,30 +227,30 @@ fun DayTimeline(date: String, todayIso: String, now: Long, todos: List<TodoEntit
                     val measure = "Planned ${durationText(plannedMs(l.b))}" + if (l.sessions.isNotEmpty()) " · actual ${durationText(actualMs(l.sessions, now))}" else ""
                     TimelineRow((if (l.carried) "…" else timeLabel(l.b.startMin)) + "\n" + timeLabel(l.b.endMin % (24 * 60)), l.b.title, sub, measure, categoryColor(l.b.category), solid = true,
                         onClick = { editing = l.b }) {
-                        if (l.sessions.none { it.endAt == null }) TextButton(onClick = {
+                        if (l.sessions.none { it.endAt == null }) ActionButton("Start") {
                             io { startActivity(ctx, newSession(l.b.title, l.b.category, System.currentTimeMillis(), l.b.id, l.b.linkType, l.b.linkId, l.b.linkTitle)) }
-                        }) { Text("Start") }
+                        }
                     }
                 }
                 is Line.Source -> {
                     val where = when (l.s.category) { CAT_TASK -> "Tasks"; CAT_EVENT -> "Events"; else -> "Workouts" }
-                    TimelineRow(timeLabel(l.s.startMin) + (l.s.endMin?.let { "\n" + timeLabel(it % (24 * 60)) } ?: ""), l.s.title, "From $where · tap to plan it",
+                    TimelineRow(timeLabel(l.s.startMin) + (l.s.endMin?.let { "\n" + timeLabel(it % (24 * 60)) } ?: ""), l.s.title, "From $where · not planned yet",
                         null, categoryColor(l.s.category), solid = false, onClick = { editing = newBlock(l.s.startMin, l.s.title, l.s.category, l.s) }) {}
                 }
                 is Line.Actual -> TimelineRow(clock(l.s.startAt) + "\n" + (l.s.endAt?.let { clock(it) } ?: "…"), l.s.title.ifBlank { categoryLabel(l.s.category) },
                     "Without a plan" + (l.s.linkTitle?.let { " · $it" } ?: ""), "Actual ${durationText(activeMsWithin(l.s, from, to, now))}" + outcomeText(l.s),
                     categoryColor(l.s.category), solid = false, onClick = { newRecord = false; session = l.s }) {
-                    if (l.s.endAt != null && l.s.rating == null) TextButton(onClick = { rating = l.s }) { Text("Rate") }
+                    if (l.s.endAt != null && l.s.rating == null) ActionButton("Rate") { rating = l.s }
                 }
             }
         }
-        if (date <= todayIso) Column(Modifier.fillMaxWidth().clickable { reflecting = true }.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        if (date <= todayIso) Column(Modifier.fillMaxWidth().tapRow { reflecting = true }.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
             val r = reflection
-            Text(if (r == null) "Reflect on the day" else "Your reflection", style = MaterialTheme.typography.labelLarge, color = c.primary)
+            Text(if (r == null) "Reflect on the day" else "Your reflection", style = MaterialTheme.typography.labelLarge, color = c.primaryTint.fg)
             r?.let { listOfNotNull(it.wentWell?.let { w -> "Went well: $w" }, it.drained?.let { d -> "Drained you: $d" }, it.tomorrow?.let { t -> "Next: $t" }) }
                 ?.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 2) }
         }
-        TextButton(onClick = onOpenRhythm, modifier = Modifier.padding(start = 8.dp)) { Text("Insights, routines and your week") }
+        MoreButton("Insights, routines and your week", Modifier.padding(start = 8.dp), onOpenRhythm)
     }
     if (reflecting) {
         val (done, open) = remember(blocks, sessions, todos, date, now / 60_000) {
@@ -260,7 +272,7 @@ fun DayTimeline(date: String, todayIso: String, now: Long, todos: List<TodoEntit
 @Composable
 private fun TimelineRow(time: String, title: String, sub: String, measure: String?, color: Color, solid: Boolean, onClick: () -> Unit, action: @Composable () -> Unit) {
     val c = AppTheme.colors
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).tapRow(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(time, Modifier.width(64.dp), style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
         // a wide bar is your plan; a thin one is something that lives in Tasks, Events or Workouts, or something you did without a plan
         Box(Modifier.width(if (solid) 4.dp else 2.dp).fillMaxHeight().clip(Radius.xl).background(color))
@@ -270,6 +282,7 @@ private fun TimelineRow(time: String, title: String, sub: String, measure: Strin
             measure?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
         }
         action()
+        Chevron()
     }
 }
 
@@ -277,13 +290,13 @@ private fun TimelineRow(time: String, title: String, sub: String, measure: Strin
 @Composable
 private fun OpenSessionRow(s: ActivitySessionEntity, now: Long, onPause: () -> Unit, onResume: () -> Unit, onDone: () -> Unit, onOpen: () -> Unit) {
     val c = AppTheme.colors; val paused = stateOf(s) == SessionState.Paused
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).background(c.primaryTint.bg).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().tapRow(onClick = onOpen).background(c.primaryTint.bg).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(s.title.ifBlank { categoryLabel(s.category) }, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 1)
             Text((if (paused) "Paused · " else "Running · ") + durationText(activeMs(s, now)) + " since " + clock(s.startAt), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
         if (paused) TextButton(onClick = onResume) { Text("Resume") } else TextButton(onClick = onPause) { Text("Pause") }
-        TextButton(onClick = onDone) { Text("Finish") }
+        Button(onClick = onDone) { Text("Finish") }
     }
 }
 
@@ -310,19 +323,19 @@ private fun BlockSheet(b0: TimeBlockEntity, isNew: Boolean, sessions: List<Activ
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CATEGORIES.forEach { cat -> FilterChip(b.category == cat, { b = b.copy(category = cat) }, { Text(categoryLabel(cat)) }) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("When", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
-                TextButton(onClick = { picking = "day" }) { Text(dayLabel(b.date)) }
-                TextButton(onClick = { picking = "start" }) { Text(timeLabel(b.startMin)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("When", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                PickerButton(dayLabel(b.date)) { picking = "day" }
+                PickerButton(timeLabel(b.startMin)) { picking = "start" }
                 Text("–")
-                TextButton(onClick = { picking = "end" }) { Text(timeLabel(b.endMin % (24 * 60)) + if (b.endMin > 24 * 60) " +1" else "") }
+                PickerButton(timeLabel(b.endMin % (24 * 60)) + if (b.endMin > 24 * 60) " +1" else "") { picking = "end" }
             }
             if (!hintOff) timeHint(hints, b.category, b.startMin)?.let { p ->
                 val to = p.bestMin ?: PART_START[p.best!!]
                 Column {
                     Text(p.text, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     Row {
-                        TextButton(onClick = { Prefs.nudgePattern(ctx, p.key, true); b = b.copy(startMin = to, endMin = to + (b.endMin - b.startMin)) }) { Text("Move to ${timeLabel(to)}") }
+                        ActionButton("Move to ${timeLabel(to)}") { Prefs.nudgePattern(ctx, p.key, true); b = b.copy(startMin = to, endMin = to + (b.endMin - b.startMin)) }
                         TextButton(onClick = { Prefs.nudgePattern(ctx, p.key, false); hintOff = true }) { Text("Not for me") }
                     }
                 }
@@ -330,7 +343,7 @@ private fun BlockSheet(b0: TimeBlockEntity, isNew: Boolean, sessions: List<Activ
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.linkTitle?.let { "Attached: $it" } ?: "Not attached to anything", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 if (b.linkId != null) TextButton(onClick = { b = b.copy(linkType = null, linkId = null, linkTitle = null) }) { Text("Remove") }
-                TextButton(onClick = { picking = "link" }) { Text("Attach") }
+                AltButton("Attach", AppIcons.Link) { picking = "link" }
             }
             problem?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall) }
             if (!isNew) {
@@ -338,7 +351,7 @@ private fun BlockSheet(b0: TimeBlockEntity, isNew: Boolean, sessions: List<Activ
                     style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
                 sessions.forEach { s ->
                     Text("${clock(s.startAt)}–${s.endAt?.let { clock(it) } ?: if (s.pausedAt != null) "paused" else "now"} · ${durationText(activeMs(s, now))}${outcomeText(s)}${if (s.endAt != null && s.rating == null) " · not rated" else ""}",
-                        Modifier.fillMaxWidth().clickable { onDismiss(); onOpenSession(s) }.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = c.primary)
+                        Modifier.fillMaxWidth().tapRow("Open") { onDismiss(); onOpenSession(s) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, color = c.primaryTint.fg)
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -372,7 +385,7 @@ private fun BlockSheet(b0: TimeBlockEntity, isNew: Boolean, sessions: List<Activ
 private fun DayDialog(iso: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val utc = TimeZone.getTimeZone("UTC")
     val st = rememberDatePickerState(initialSelectedDateMillis = dayBounds(iso, utc).first)
-    DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { TextButton(onClick = { st.selectedDateMillis?.let { onPick(com.example.myapplication.events.isoDay(it, utc)) } }) { Text("OK") } },
+    DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { Button(onClick = { st.selectedDateMillis?.let { onPick(com.example.myapplication.events.isoDay(it, utc)) } }) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) { DatePicker(st) }
 }
 
@@ -384,11 +397,11 @@ private fun LinkDialog(todos: List<TodoEntity>, events: List<EventEntity>, date:
     val options = todos.filter { it.completedAt == null }.map { listOf(LINK_TODO, it.id, it.title, CAT_TASK) } +
         events.filter { (it.startDate ?: "") >= date && it.statusFlag != "cancelled" }.sortedBy { it.startDate }.take(10).map { listOf(LINK_EVENT, it.resourceId, it.name ?: "Event", CAT_EVENT) } +
         learning.filter { it.status != "completed" }.map { listOf(LINK_LEARNING, it.id, it.title, CAT_LEARNING) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Attach") }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Attach") }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (options.isEmpty()) Text("No open tasks, upcoming events or learning tasks.")
             options.forEach { (type, id, title, cat) ->
-                Text("${categoryLabel(cat)} · $title", Modifier.fillMaxWidth().clickable { onPick(type, id, title, cat) }.padding(vertical = 10.dp), maxLines = 2)
+                Text("${categoryLabel(cat)} · $title", Modifier.fillMaxWidth().tapRow("Attach") { onPick(type, id, title, cat) }.padding(vertical = 14.dp), maxLines = 2)
             }
         }
     })
@@ -412,11 +425,11 @@ private fun SessionSheet(s0: ActivitySessionEntity, isNew: Boolean, now: Long, o
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CATEGORIES.forEach { cat -> FilterChip(s.category == cat, { s = s.copy(category = cat) }, { Text(categoryLabel(cat)) }) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Started", Modifier.weight(1f), color = c.textSecondary)
-                TextButton(onClick = { picking = "start" }) { Text(dayAndClock(s.startAt)) }
+                PickerButton(dayAndClock(s.startAt)) { picking = "start" }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Ended", Modifier.weight(1f), color = c.textSecondary)
-                TextButton(onClick = { picking = "end" }) { Text(s.endAt?.let { dayAndClock(it) } ?: "Still going") }
+                PickerButton(s.endAt?.let { dayAndClock(it) } ?: "Still going") { picking = "end" }
             }
             Text("Active ${durationText(activeMs(s, now))}" + (if (s.pausedMs > 0) " · paused ${durationText(s.pausedMs)}" else "") + (s.linkTitle?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
@@ -458,13 +471,13 @@ private fun InstantDialog(initial: Long, onPick: (Long) -> Unit, onDismiss: () -
     if (d == null) {
         val utc = TimeZone.getTimeZone("UTC")
         val st = rememberDatePickerState(initialSelectedDateMillis = dayBounds(com.example.myapplication.events.isoDay(initial), utc).first)
-        DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { TextButton(onClick = { st.selectedDateMillis?.let { day = it } }) { Text("Next") } },
+        DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { Button(onClick = { st.selectedDateMillis?.let { day = it } }) { Text("Next") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) { DatePicker(st) }
     } else {
         val cal = GregorianCalendar().apply { timeInMillis = initial }
         val ts = rememberTimePickerState(cal.get(11), cal.get(12), android.text.format.DateFormat.is24HourFormat(ctx))
         AlertDialog(onDismissRequest = onDismiss, text = { TimePicker(ts) },
-            confirmButton = { TextButton(onClick = { onPick(combineLocal(d, ts.hour, ts.minute)) }) { Text("Set") } },
+            confirmButton = { Button(onClick = { onPick(combineLocal(d, ts.hour, ts.minute)) }) { Text("Set") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
     }
 }
@@ -521,12 +534,12 @@ private fun CompleteDialog(s: ActivitySessionEntity, now: Long, onDone: () -> Un
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Active ${durationText(activeMs(s, now))}", style = MaterialTheme.typography.bodyMedium)
             listOf(OUTCOME_DONE to "Done", OUTCOME_PARTIAL to "Partly done", OUTCOME_STOPPED to "Stopped, not done").forEach { (k, label) ->
-                Row(Modifier.fillMaxWidth().clickable { outcome = k }, verticalAlignment = Alignment.CenterVertically) { RadioButton(outcome == k, { outcome = k }); Text(label) }
+                Row(Modifier.fillMaxWidth().selectable(outcome == k, role = Role.RadioButton) { outcome = k }.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(outcome == k, null, Modifier.padding(end = Spacing.md)); Text(label) }
             }
-            linkLabel?.let { Row(Modifier.fillMaxWidth().clickable { mark = !mark }, verticalAlignment = Alignment.CenterVertically) { Checkbox(mark, { mark = it }); Text(it) } }
+            linkLabel?.let { Row(Modifier.fillMaxWidth().toggleable(mark, role = Role.Checkbox) { mark = it }.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(mark, null, Modifier.padding(end = Spacing.md)); Text(it) } }
         }
     }, confirmButton = {
-        TextButton(onClick = {
+        Button(onClick = {
             scope.launch(Dispatchers.IO) { completeActivity(ctx, s.id, outcome, null, mark && linkLabel != null) }; onDone(); onDismiss()
         }) { Text("Finish") }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Not yet") } })

@@ -177,7 +177,11 @@ private val TZ_IDS = mapOf("IST" to "Asia/Kolkata", "PST" to "America/Los_Angele
 
 /** The zone an event's start time is stated in, or null (read it as the phone's own). Only a stated time needs one: a bare date is that date wherever you are. */
 fun eventZone(e: EventEntity): TimeZone? {
-    val z = e.timeZone?.takeIf { e.startTime != null } ?: return null
+    return zoneOf(e.timeZone?.takeIf { e.startTime != null } ?: return null)
+}
+
+/** The zone [extractTimeZone] found, or null if it is not one we know. */
+fun zoneOf(z: String): TimeZone? {
     TZ_IDS[z]?.let { return TimeZone.getTimeZone(it) }
     val m = Regex("(?:UTC|GMT)\\s?([+-])(\\d{1,2}):?(\\d{2})?").matchEntire(z) ?: return null
     return TimeZone.getTimeZone("GMT${m.groupValues[1]}${m.groupValues[2]}:${m.groupValues[3].ifEmpty { "00" }}")
@@ -437,7 +441,7 @@ fun kindLabel(k: String) = if (k == "other_event") "Other event" else k.replace(
 suspend fun rescanEvents(ctx: Context): Int {
     val db = AppDatabase.get(ctx); val now = System.currentTimeMillis(); var found = 0
     for (r in db.resources().withoutEvent()) {
-        val kind = detectEventKind(eventCorpus(r), isoDay(r.createdAt)) ?: continue
+        val kind = eventKindOf(eventCorpus(r), isoDay(r.createdAt)) ?: continue
         db.events().upsert(buildEvent(r, kind, null, now)); found++
     }
     return found
