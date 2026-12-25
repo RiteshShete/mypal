@@ -20,8 +20,8 @@ class MailAskTest {
         val came = now - daysAgo * 86_400_000L
         return MailItem(s + daysAgo, from, s, came, mailKind(s, came) ?: MAIL_OTHER, false, subjectWhen(s, came), link, place, amount?.let(::parseAmount))
     }
-    private val box = listOf(mail("Interview for UX Designer at Acme on 25 Dec at 3 PM"), mail("Interview at Globex on 29 Dec at 11 AM"), mail("Interview with Initech", daysAgo = 3),
-        mail("Your application was sent to Hooli", "LinkedIn <jobs@linkedin.com>", 15), mail("Electricity bill due on 26 Dec", "Power Co <b@power.example>", amount = "₹1,240"))
+    private val box by lazy { listOf(mail("Interview for UX Designer at Acme on 25 Dec at 3 PM"), mail("Interview at Globex on 29 Dec at 11 AM"), mail("Interview with Initech", daysAgo = 3),
+        mail("Your application was sent to Hooli", "LinkedIn <jobs@linkedin.com>", 15), mail("Electricity bill due on 26 Dec", "Power Co <b@power.example>", amount = "₹1,240")) } // lazy: made after the time zone is set
     private fun ask(q: String) = answerFromMail(q, box, now)
 
     @Test fun listsWhatIsAskedForAndOnlyThat() {
