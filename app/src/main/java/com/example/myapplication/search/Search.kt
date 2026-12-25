@@ -21,6 +21,8 @@ private fun words(text: String): List<String> = WORD.findAll(text.lowercase()).m
 private fun matches(term: String, ws: List<String>) =
     if (term.length < 3) term in ws else ws.any { it.startsWith(term) || (it.length >= 4 && term.startsWith(it)) }
 
+internal fun mentions(term: String, text: String) = matches(term, words(text))
+
 private fun fields(r: ResourceEntity): List<Pair<String, Int>> = listOf(
     (r.title ?: "") to 3,
     fromJsonArray(r.topicsJson).joinToString(" ") to 2,

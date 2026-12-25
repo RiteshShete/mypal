@@ -56,8 +56,8 @@ class MainActivity : ComponentActivity() {
         WorkScheduler.enqueueAll(this) // force-stop/reboot can drop queued work; Room holds the real queue
         // One-time rules-only scan of items saved before events existed; the Events screen has a button to repeat it.
         val prefs = getSharedPreferences("app", MODE_PRIVATE)
-        if (!prefs.getBoolean("events_rescanned", false)) lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { com.example.myapplication.events.rescanEvents(this@MainActivity) }.onSuccess { prefs.edit().putBoolean("events_rescanned", true).apply() }
+        if (!prefs.getBoolean("events_rescanned_2", false)) lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { com.example.myapplication.events.rescanEvents(this@MainActivity) }.onSuccess { prefs.edit().putBoolean("events_rescanned_2", true).apply() }
         }
         if (!prefs.getBoolean("events_details_queued", false)) { WorkScheduler.enqueueEventDetails(this); prefs.edit().putBoolean("events_details_queued", true).apply() }
         com.example.myapplication.reminders.ensureChannels(this)

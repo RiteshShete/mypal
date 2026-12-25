@@ -1,5 +1,9 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.AltButton
+import androidx.compose.material3.ButtonDefaults
+import com.example.myapplication.ui.theme.AppIcons
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
@@ -13,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,7 +49,7 @@ internal fun GmailSettings() {
     val dao = remember { AppDatabase.get(ctx).emails() }
     val loaded by remember { dao.observeAccount().map { Loaded(it) } }.collectAsState(null)
     val l = loaded ?: return // still reading: don't flash the sign-in form at someone who is connected
-    if (l.account == null) ConnectForm() else Connected(l.account)
+    if (l.account == null) ConnectForm() else { Connected(l.account); EmailInsights() }
 }
 
 @Composable
@@ -58,12 +61,12 @@ private fun ConnectForm() {
     var problem by remember { mutableStateOf<String?>(null) }
     val small = MaterialTheme.typography.bodySmall; val grey = AppTheme.colors.textSecondary
     Text("Connect with an app password: a separate 16-letter password you create in your Google account. It needs 2-Step Verification, and some work or school accounts don't allow it.", style = small, color = grey)
-    TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/apppasswords"))) } }) { Text("Create an app password") }
+    AltButton("Create an app password", AppIcons.OpenInNew) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/apppasswords"))) } }
     OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Gmail address") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
     OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("App password") },
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
     problem?.let { Text(it, style = small, color = MaterialTheme.colorScheme.error) }
-    Button(enabled = !busy && address.isNotBlank() && password.isNotBlank(), onClick = {
+    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && address.isNotBlank() && password.isNotBlank(), onClick = {
         busy = true; problem = null
         scope.launch { try { problem = connectGmail(ctx, address, password) } finally { busy = false } }
     }) { Text(if (busy) "Connecting…" else "Connect Gmail") }
@@ -81,15 +84,15 @@ private fun Connected(a: EmailAccountEntity) {
     SettingsGroup {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(a.address, style = MaterialTheme.typography.bodyLarge, color = AppTheme.colors.textPrimary)
-            Text("Last synced ${DateUtils.getRelativeTimeSpanString(a.lastSyncAt, maxOf(now, a.lastSyncAt), DateUtils.MINUTE_IN_MILLIS)} · $count ${if (count == 1) "email" else "emails"} read", style = small, color = grey)
+            Text("Last synced ${DateUtils.getRelativeTimeSpanString(a.lastSyncAt, maxOf(now, a.lastSyncAt), DateUtils.MINUTE_IN_MILLIS)} · $count useful ${if (count == 1) "email" else "emails"} found", style = small, color = grey)
             a.lastError?.let { Text(it, style = small, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                TextButton(enabled = !busy, onClick = { busy = true; scope.launch { try { syncGmail(ctx) } finally { busy = false } } }) { Text(if (busy) "Syncing…" else "Sync now") }
-                TextButton(enabled = !busy, onClick = { asking = true }) { Text("Disconnect") }
+                Button(enabled = !busy, onClick = { busy = true; scope.launch { try { syncGmail(ctx) } finally { busy = false } } }) { Text(if (busy) "Syncing…" else "Sync now") }
+                TextButton(enabled = !busy, onClick = { asking = true }, colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.error)) { Text("Disconnect") }
             }
         }
     }
-    Text("Syncs about every 6 hours when you're online and the battery isn't low. Only the sender, subject and date are kept, encrypted on this phone.", style = small, color = grey)
+    Text("Syncs about every 6 hours when you're online and the battery isn't low. The first sync goes back about 6 months and can take a few minutes. To tell what is useful it reads the text of recent mail on this phone, unless the subject already shows it is not. Of useful emails, myPal keeps the sender, subject, date, the sentence with the date and any place, price or video call link, encrypted on this phone.", style = small, color = grey)
     if (asking) ConfirmDialog("Disconnect Gmail?", "The app password and all email details stored in myPal will be deleted. Your Gmail is not changed. To cancel the app password too, remove it in your Google account.", "Disconnect",
         { asking = false; busy = true; scope.launch { try { disconnectGmail(ctx) } finally { busy = false } } }, { asking = false }, destructive = true)
 }

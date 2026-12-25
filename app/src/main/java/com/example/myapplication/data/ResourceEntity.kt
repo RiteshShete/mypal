@@ -65,7 +65,7 @@ data class InterestEntity(
 @Entity(tableName = "chat_messages")
 data class ChatMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val role: String, // user, assistant
+    val role: String, // user, assistant, mail (an answer from email, its text encrypted)
     val text: String,
     val sourcesJson: String?,
     val createdAt: Long,
@@ -186,6 +186,7 @@ interface ChatDao {
     @Query("SELECT * FROM chat_messages ORDER BY id") fun observeAll(): Flow<List<ChatMessageEntity>>
     @Insert suspend fun insert(m: ChatMessageEntity)
     @Query("DELETE FROM chat_messages") suspend fun clear()
+    @Query("DELETE FROM chat_messages WHERE role = 'mail'") suspend fun clearMail()
 }
 
 /**
@@ -363,7 +364,7 @@ interface MoodDao {
 // Schemas are exported to app/schemas from v11, and MigrationTest (androidTest) runs against them: add a test for every new migration.
 // shortcut: v1->v2 .. v9->v10 were only checked by upgrading a real install; v10->v11 has not been run against a real v10 database yet.
 @Database(entities = [ResourceEntity::class, InterestEntity::class, ChatMessageEntity::class, LearningTaskEntity::class, EventEntity::class, ReminderEntity::class, TodoEntity::class, WorkoutSlotEntity::class, WorkoutSessionEntity::class, MoodEntryEntity::class, ReminderLogEntity::class,
-    TimeBlockEntity::class, ActivitySessionEntity::class, DailyReflectionEntity::class, RoutineEntity::class, RoutineExperimentEntity::class, WeeklyInsightEntity::class, EmailAccountEntity::class, EmailEntity::class], version = 20, exportSchema = true)
+    TimeBlockEntity::class, ActivitySessionEntity::class, DailyReflectionEntity::class, RoutineEntity::class, RoutineExperimentEntity::class, WeeklyInsightEntity::class, EmailAccountEntity::class, EmailEntity::class, InterviewNoteEntity::class], version = 23, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun todos(): TodoDao
     abstract fun workouts(): WorkoutDao
@@ -380,7 +381,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: AppDatabase? = null
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "app.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20).build().also { instance = it }
+            instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "app.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23).build().also { instance = it }
         }
     }
 }
@@ -547,6 +548,36 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
         db.execSQL("CREATE TABLE IF NOT EXISTS email_account (address TEXT NOT NULL, secret TEXT NOT NULL, uidValidity INTEGER NOT NULL, lastUid INTEGER NOT NULL, " +
             "lastSyncAt INTEGER NOT NULL, lastError TEXT, PRIMARY KEY(address))")
         db.execSQL("CREATE TABLE IF NOT EXISTS emails (messageId TEXT NOT NULL, uid INTEGER NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, receivedAt INTEGER NOT NULL, PRIMARY KEY(messageId))")
+    }
+}
+
+/** Emails get a kind, their date and an answered mark. The old rows have no kind and only 30 days of mail, so they go, and the reset checkpoint makes the next sync read further back. */
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE emails")
+        db.execSQL("CREATE TABLE IF NOT EXISTS emails (messageId TEXT NOT NULL, uid INTEGER NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, receivedAt INTEGER NOT NULL, " +
+            "kind TEXT NOT NULL, dueAt INTEGER, dueHasTime INTEGER NOT NULL DEFAULT 0, endAt INTEGER, sure INTEGER NOT NULL DEFAULT 1, evidence TEXT, link TEXT, handled INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(messageId))")
+        db.execSQL("UPDATE email_account SET uidValidity = 0")
+    }
+}
+
+/** Emails get a place and a price, and interviews get notes. The reset checkpoint makes the next sync read the texts again to fill them in. */
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE emails ADD COLUMN place TEXT")
+        db.execSQL("ALTER TABLE emails ADD COLUMN amount TEXT")
+        db.execSQL("CREATE TABLE IF NOT EXISTS interview_notes (company TEXT NOT NULL, text TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(company))")
+        db.execSQL("UPDATE email_account SET uidValidity = 0")
+    }
+}
+
+/** Emails get what their text says about a job, and whether the user filed them. The reset checkpoint makes the next sync read again, which also finds mail the older rules missed. */
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE emails ADD COLUMN status TEXT")
+        db.execSQL("ALTER TABLE emails ADD COLUMN company TEXT")
+        db.execSQL("ALTER TABLE emails ADD COLUMN moved INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE email_account SET uidValidity = 0")
     }
 }
 

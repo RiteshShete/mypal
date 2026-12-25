@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
 import com.example.myapplication.ui.theme.AppIcons
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -23,7 +25,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,7 +57,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.FilterChip
@@ -115,7 +116,8 @@ fun AppRoot(mode: ThemeMode, onMode: (ThemeMode) -> Unit, open: OpenRequest? = n
     var addTaskOpen by rememberSaveable { mutableStateOf(startAt == "addtask") }
     var saveLinkOpen by rememberSaveable { mutableStateOf(startAt == "savelink") }
     var eventsOpen by rememberSaveable { mutableStateOf(startAt == "event") }
-    var profileOpen by rememberSaveable { mutableStateOf(startAt == "diagnostics") }
+    var profileOpen by rememberSaveable { mutableStateOf(startAt == "diagnostics" || startAt == "gmail") }
+    var profileSection by rememberSaveable { mutableStateOf(startAt?.takeIf { it == "diagnostics" || it == "gmail" }) }
     var workoutsOpen by rememberSaveable { mutableStateOf(startAt == "workouts" || startAt == "workoutlog") }
     var workoutLogId by rememberSaveable { mutableStateOf(open?.takeIf { it.target == "workoutlog" }?.id) }
     var workoutsFromProfile by rememberSaveable { mutableStateOf(false) }
@@ -128,7 +130,7 @@ fun AppRoot(mode: ThemeMode, onMode: (ThemeMode) -> Unit, open: OpenRequest? = n
     val first = remember { open }
     LaunchedEffect(open) {
         if (open == null || open === first) return@LaunchedEffect
-        profileOpen = open.target == "diagnostics"; eventsOpen = open.target == "event"; openEvent = open.item.takeIf { open.target == "event" }; remindersOpen = false; rhythmOpen = false; workoutsFromProfile = false
+        profileOpen = open.target == "diagnostics" || open.target == "gmail"; profileSection = open.target.takeIf { profileOpen }; eventsOpen = open.target == "event"; openEvent = open.item.takeIf { open.target == "event" }; remindersOpen = false; rhythmOpen = false; workoutsFromProfile = false
         workoutsOpen = open.target == "workouts" || open.target == "workoutlog"; workoutLogId = open.id.takeIf { open.target == "workoutlog" }
         moodOpen = open.target == "mood"; voiceOpen = open.target == "voice"; addTaskOpen = open.target == "addtask"; saveLinkOpen = open.target == "savelink"
         checkInId = open.id.takeIf { open.target == "checkin" }; rescheduleId = open.id.takeIf { open.target == "reschedule" }
@@ -145,8 +147,8 @@ fun AppRoot(mode: ThemeMode, onMode: (ThemeMode) -> Unit, open: OpenRequest? = n
     else if (rhythmOpen) RhythmScreen { rhythmOpen = false }
     else if (moodOpen) MoodHistoryScreen { moodOpen = false } // sits over Profile when opened from there
     else if (workoutsOpen) WorkoutsScreen(openLog = workoutLogId, onBack = { workoutLogId = null; workoutsOpen = false; if (workoutsFromProfile) profileOpen = true })
-    else if (profileOpen) ProfileHost(mode, onMode, startAt = "diagnostics".takeIf { open?.target == "diagnostics" }, onBack = { profileOpen = false }, onOpenReminders = { remindersOpen = true },
-        onOpenWorkouts = { profileOpen = false; workoutsFromProfile = true; workoutsOpen = true }, onOpenMood = { moodOpen = true })
+    else if (profileOpen) androidx.compose.runtime.key(profileSection) { ProfileHost(mode, onMode, startAt = profileSection, onBack = { profileOpen = false; profileSection = null }, onOpenReminders = { remindersOpen = true },
+        onOpenWorkouts = { profileOpen = false; workoutsFromProfile = true; workoutsOpen = true }, onOpenMood = { moodOpen = true }) }
     else Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -164,7 +166,7 @@ fun AppRoot(mode: ThemeMode, onMode: (ThemeMode) -> Unit, open: OpenRequest? = n
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                Tab.Today -> TodayScreen(onOpenRhythm = { rhythmOpen = true }, onOpenProfile = { profileOpen = true }, onViewAll = { inboxFilter = "learning"; tab = Tab.Inbox }, onViewEvents = { eventsOpen = true }, onOpenReminders = { remindersOpen = true }, onOpenTasks = { taskSegment = "todo"; tab = Tab.Tasks },
+                Tab.Today -> TodayScreen(onOpenRhythm = { rhythmOpen = true }, onOpenProfile = { profileOpen = true }, onOpenEmail = { profileSection = "gmail"; profileOpen = true }, onViewAll = { inboxFilter = "learning"; tab = Tab.Inbox }, onViewEvents = { eventsOpen = true }, onOpenReminders = { remindersOpen = true }, onOpenTasks = { taskSegment = "todo"; tab = Tab.Tasks },
                     onOpenWorkouts = { workoutsFromProfile = false; workoutsOpen = true }, onOpenMood = { moodOpen = true },
                     onOpenResource = { openResource = it; tab = Tab.Inbox }, onOpenEvent = { openEvent = it; eventsOpen = true })
                 Tab.Inbox -> InboxScreen(inboxFilter, { inboxFilter = it }, onOpenEvents = { eventsOpen = true }, openFromToday = openResource, onCloseToToday = { openResource = null; tab = Tab.Today })
@@ -391,7 +393,7 @@ fun InboxScreen(filter: String, onFilter: (String) -> Unit, onOpenEvents: () -> 
                     footer = if (inTrash) null else resourceFooter(r), icon = if (ev != null) null else r.kind().icon(), label = if (ev != null) null else r.kind().label,
                 ) {
                     if (inTrash) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { scope.launch(Dispatchers.IO) { restoreFromTrash(ctx, listOf(r.id)) } }) { Text("Restore") }
+                        ActionButton("Restore") { scope.launch(Dispatchers.IO) { restoreFromTrash(ctx, listOf(r.id)) } }
                         TextButton(onClick = { confirmForever = listOf(r.id) }, colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.error)) { Text("Delete forever") }
                     } else Chips(r, showCategory = false)
                 }

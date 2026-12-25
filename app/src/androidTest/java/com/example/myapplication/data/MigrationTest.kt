@@ -93,6 +93,39 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrates20To21KeepingTheAccountAndReadingAgain() {
+        helper.createDatabase("migration-test-10", 20).apply {
+            execSQL("INSERT INTO emails (messageId, uid, sender, subject, receivedAt) VALUES ('m1', 7, 's', 'x', 1)")
+            execSQL("INSERT INTO email_account (address, secret, uidValidity, lastUid, lastSyncAt) VALUES ('a', 's', 5, 7, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-10", 21, true, MIGRATION_20_21)
+        db.query("SELECT COUNT(*) FROM emails").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+        db.query("SELECT secret, uidValidity FROM email_account").use { it.moveToFirst(); assertEquals("s", it.getString(0)); assertEquals(0, it.getInt(1)) }
+    }
+
+    @Test fun migrates21To22KeepingEmailsAndReadingAgain() {
+        helper.createDatabase("migration-test-11", 21).apply {
+            execSQL("INSERT INTO emails (messageId, uid, sender, subject, receivedAt, kind, handled) VALUES ('m1', 7, 's', 'x', 1, 'job', 1)")
+            execSQL("INSERT INTO email_account (address, secret, uidValidity, lastUid, lastSyncAt) VALUES ('a', 's', 5, 7, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-11", 22, true, MIGRATION_21_22)
+        db.query("SELECT handled, place FROM emails").use { it.moveToFirst(); assertEquals(1, it.getInt(0)); assertEquals(true, it.isNull(1)) }
+        db.query("SELECT secret, uidValidity FROM email_account").use { it.moveToFirst(); assertEquals("s", it.getString(0)); assertEquals(0, it.getInt(1)) }
+    }
+
+    @Test fun migrates22To23KeepingEmailsWhereTheyAreAndReadingAgain() {
+        helper.createDatabase("migration-test-12", 22).apply {
+            execSQL("INSERT INTO emails (messageId, uid, sender, subject, receivedAt, kind, handled, amount) VALUES ('m1', 7, 's', 'x', 1, 'bill', 1, 'a')")
+            execSQL("INSERT INTO email_account (address, secret, uidValidity, lastUid, lastSyncAt) VALUES ('a', 's', 5, 7, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-12", 23, true, MIGRATION_22_23)
+        db.query("SELECT kind, handled, amount, status, moved FROM emails").use { it.moveToFirst(); assertEquals("bill", it.getString(0)); assertEquals(1, it.getInt(1)); assertEquals("a", it.getString(2)); assertEquals(true, it.isNull(3)); assertEquals(0, it.getInt(4)) }
+        db.query("SELECT secret, uidValidity FROM email_account").use { it.moveToFirst(); assertEquals("s", it.getString(0)); assertEquals(0, it.getInt(1)) }
+    }
+
     @Test fun migrates19To20KeepingTodosWithNoGmail() {
         helper.createDatabase("migration-test-9", 19).apply {
             execSQL("INSERT INTO todos (id, title, dueHasTime, priority, onToday, createdAt, updatedAt) VALUES ('t1', 'hello', 0, 0, 0, 1, 1)")

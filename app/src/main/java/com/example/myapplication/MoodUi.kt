@@ -1,9 +1,11 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.tapRow
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,7 +33,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -185,7 +186,7 @@ private fun DayReview(date: String) {
     if (day.isNotEmpty()) Text("Workout " + com.example.myapplication.workout.statusLabel((day.firstOrNull { it.status == STATUS_DONE } ?: day.firstOrNull { it.status == com.example.myapplication.workout.STATUS_PARTIAL } ?: day.first()).status).lowercase(), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
     else if (scheduled) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Workout", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
-        TextButton(onClick = { scope.launch(Dispatchers.IO) { logQuick(ctx, date, STATUS_DONE) } }) { Text("Done") }
+        ActionButton("Done", AppIcons.Check) { scope.launch(Dispatchers.IO) { logQuick(ctx, date, STATUS_DONE) } }
         TextButton(onClick = { scope.launch(Dispatchers.IO) { logQuick(ctx, date, STATUS_SKIPPED) } }) { Text("Skipped") }
     }
 }
@@ -193,7 +194,7 @@ private fun DayReview(date: String) {
 // ---------------------------------------------------------------- Today
 
 @Composable
-private fun TodayCard(title: String, text: String, picture: (@Composable () -> Unit)? = null, actions: @Composable () -> Unit) {
+internal fun TodayCard(title: String, text: String, picture: (@Composable () -> Unit)? = null, actions: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = Radius.xl, color = AppTheme.colors.surface) {
         Column(Modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -300,7 +301,7 @@ fun TodaySuggestion(entries: List<MoodEntryEntity>, todos: List<TodoEntity>, slo
                 }
             },
             confirmButton = {
-                TextButton(enabled = chosen.isNotEmpty(), onClick = {
+                Button(enabled = chosen.isNotEmpty(), onClick = {
                     val move = p.tasks.filter { it.id in chosen }
                     picking = null; Prefs.hideSuggestion(ctx, p.key, dayStart(now) + DAY_MS); changes++
                     scope.launch(Dispatchers.IO) { move.forEach { rescheduleTodo(ctx, it, tomorrowAt(it), it.dueHasTime) } }
@@ -326,7 +327,7 @@ fun MoodHistoryScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             item { Text(if (entries.isEmpty()) "No check-ins yet." else "Tap an entry to edit or delete it.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
             items(entries, key = { it.date + it.slot }) { e ->
-                Surface(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit") { editing = e }, shape = Radius.large, color = c.surface, border = BorderStroke(1.dp, c.border)) {
+                Surface(Modifier.fillMaxWidth().tapRow("Edit") { editing = e }, shape = Radius.large, color = c.surface, border = BorderStroke(1.dp, c.border)) {
                     Row(Modifier.padding(Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         MoodFace(e.mood)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -369,7 +370,7 @@ fun RescheduleDialog(reminderId: String, onDismiss: () -> Unit) {
     }, { picking = false })
     else AlertDialog(onDismissRequest = onDismiss, title = { Text("Workout") },
         text = { Text(if (isToday) "Move today's reminder to later today, or skip it. Your weekly schedule stays the same." else "This was for ${dateLabel(date)}, so it can only be skipped.") },
-        confirmButton = { if (isToday) TextButton(onClick = { picking = true }) { Text("Pick a time") } },
+        confirmButton = { if (isToday) Button(onClick = { picking = true }) { Text("Pick a time") } },
         dismissButton = {
             Row {
                 TextButton(onClick = { apply { logQuick(ctx, date, STATUS_SKIPPED) } }) { Text("Skip workout") }

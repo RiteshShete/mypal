@@ -1,5 +1,8 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.PickerButton
 import androidx.compose.foundation.horizontalScroll
 import com.example.myapplication.ui.theme.AppIcons
 import android.content.Intent
@@ -30,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -123,7 +125,7 @@ private fun ProfileHome(open: (String) -> Unit) {
             SettingsRow(AppIcons.Brightness6, "Appearance", "System, light or dark") { open("appearance") }; SettingsDivider()
             SettingsRow(AppIcons.Notifications, "Notifications", "Reminders, check-ins and quiet hours") { open("notifications") }; SettingsDivider()
             SettingsRow(AppIcons.FitnessCenter, "Workout reminders", "On or off, and your schedule") { open("workout") }; SettingsDivider()
-            SettingsRow(AppIcons.Mail, "Gmail", "Connect your inbox, read-only") { open("gmail") }; SettingsDivider()
+            SettingsRow(AppIcons.Mail, "Gmail", "Job updates, events and bills from your inbox") { open("gmail") }; SettingsDivider()
             SettingsRow(AppIcons.Settings, "App settings", "Model, developer tools, about") { open("app") }
         }
     }
@@ -172,6 +174,7 @@ private fun NotificationPrefs(onOpenReminders: () -> Unit, onOpenMood: () -> Uni
     var events by remember { mutableStateOf(Prefs.channelOn(ctx, "events")) }
     var learning by remember { mutableStateOf(Prefs.channelOn(ctx, "learning")) }
     var tasks by remember { mutableStateOf(Prefs.channelOn(ctx, "tasks")) }
+    var email by remember { mutableStateOf(Prefs.channelOn(ctx, "gmail")) }
     var workouts by remember { mutableStateOf(Prefs.workoutOn(ctx)) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun replan() { scope.launch(kotlinx.coroutines.Dispatchers.IO) { com.example.myapplication.reminders.reconcileReminders(ctx) } }
@@ -193,6 +196,7 @@ private fun NotificationPrefs(onOpenReminders: () -> Unit, onOpenMood: () -> Uni
         SwitchRow("Event reminders", events, { events = it; Prefs.setChannelOn(ctx, "events", it) }, "Before events and registration deadlines"); SettingsDivider()
         SwitchRow("Learning reminders", learning, { learning = it; Prefs.setChannelOn(ctx, "learning", it) }, "Saved items, learning tasks and follow-ups"); SettingsDivider()
         SwitchRow("Task reminders", tasks, { tasks = it; Prefs.setChannelOn(ctx, "tasks", it) }, "To-dos that are due"); SettingsDivider()
+        SwitchRow("Email alerts", email, { email = it; Prefs.setChannelOn(ctx, "gmail", it) }, "Interviews, offers and deadlines from your Gmail"); SettingsDivider()
         SwitchRow("Workout reminders", workouts, { workouts = it; Prefs.setWorkoutOn(ctx, it); replan() }, "On your scheduled days")
     }
     Text("A reminder that comes due while its switch is off is skipped, not delayed.", style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
@@ -268,7 +272,7 @@ private fun PopUpPrefs() {
 @Composable
 private fun TimeRow(label: String, minutes: Int, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = AppTheme.colors.textSecondary)
-    TextButton(onClick = onClick) { Text(timeLabel(minutes)) }
+    PickerButton(timeLabel(minutes), onClick)
 }
 
 /** Check-in times and quiet hours are edited together because a check-in may not sit inside quiet hours. A clashing change is refused with the reason. */
@@ -300,7 +304,7 @@ private fun CheckInAndQuietPrefs(gate: NotifGate, replan: () -> Unit, onOpenMood
             TimeRow("Around", minutes) { picking = slot }
             if (on && slot in paused) Row(Modifier.padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 Text("Paused: the last few got no response.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
-                TextButton(onClick = { Prefs.setCheckInOn(ctx, slot, true); changed() }) { Text("Resume") }
+                ActionButton("Resume") { Prefs.setCheckInOn(ctx, slot, true); changed() }
             }
             SettingsDivider()
         }
@@ -366,10 +370,10 @@ private fun AppSettings() {
                 Text("Download ${SpikeModel.NAME} (584 MB) from Hugging Face (free account, accept the Gemma licence), then import it here.",
                     style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    androidx.compose.material3.TextButton(onClick = {
+                    TextButton(onClick = {
                         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SpikeModel.PAGE))) }
                     }) { Text("Get the model") }
-                    androidx.compose.material3.TextButton(enabled = !importing, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Import model file") }
+                    TextButton(enabled = !importing, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Import model file") }
                 }
             }
         }

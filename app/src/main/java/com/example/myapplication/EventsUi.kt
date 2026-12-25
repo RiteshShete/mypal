@@ -1,5 +1,10 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.AltButton
+import com.example.myapplication.ui.components.tapRow
+import com.example.myapplication.ui.components.Chevron
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.clickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -107,8 +111,8 @@ fun EventDetail(e: EventEntity, now: Long, showStatus: Boolean = true, onNotInte
             missingOf(e).takeIf { it.isNotEmpty() }?.let { Text("Not in the announcement: " + it.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = muted) }
             if (e.registrationUrl != null) Text("This only opens the page. Nothing is registered for you; mark Registered below once you have.", style = MaterialTheme.typography.bodySmall, color = muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                e.registrationUrl?.let { u -> Button(onClick = { open(ctx, u) }) { Text("Open registration page") } }
-                e.sourceUrl?.let { u -> OutlinedButton(onClick = { open(ctx, u) }) { Text("Original source") } }
+                e.registrationUrl?.let { u -> Button(onClick = { open(ctx, u) }) { Icon(AppIcons.OpenInNew, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Open registration page") } }
+                e.sourceUrl?.let { u -> AltButton("Original source", AppIcons.OpenInNew) { open(ctx, u) } }
                 OutlinedButton(onClick = onNotInterested) { Text("Not interested") }
             }
         }
@@ -141,15 +145,12 @@ fun EventLinksBlock(r: ResourceEntity, e: EventEntity, library: List<ResourceEnt
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Stage: ${stage.label}", style = MaterialTheme.typography.labelLarge)
-            dups.forEach { d -> Text("Possible duplicate of “${nameOf[d.resourceId]}” (tap to open)", Modifier.clickable { onOpen(d.resourceId) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            clashes.forEach { (o, kind) -> Text("Clashes with “${nameOf[o.resourceId]}”: $kind", Modifier.clickable { onOpen(o.resourceId) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            dups.forEach { d -> LinkRow("Possible duplicate of “${nameOf[d.resourceId]}”", MaterialTheme.colorScheme.error) { onOpen(d.resourceId) } }
+            clashes.forEach { (o, kind) -> LinkRow("Clashes with “${nameOf[o.resourceId]}”: $kind", MaterialTheme.colorScheme.error) { onOpen(o.resourceId) } }
             if (prep.isNotEmpty()) {
                 Text("Prepare with your library", style = MaterialTheme.typography.labelLarge)
                 prep.forEach { p ->
-                    Column(Modifier.clickable { onOpen(p.resource.id) }) {
-                        Text(p.resource.title ?: p.resource.canonicalUrl ?: p.resource.originalShareText.take(60), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                        Text(p.reason, style = MaterialTheme.typography.bodySmall, color = muted)
-                    }
+                    LinkRow(p.resource.title ?: p.resource.canonicalUrl ?: p.resource.originalShareText.take(60), sub = p.reason) { onOpen(p.resource.id) }
                 }
             }
         }
@@ -203,11 +204,19 @@ fun RelatedEventsBlock(item: ResourceEntity, rows: List<Pair<ResourceEntity, Eve
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Upcoming events related to this", style = MaterialTheme.typography.labelLarge)
             rel.forEach { x ->
-                Column(Modifier.clickable { onOpen(x.resource.id) }) {
-                    Text(eventTitle(x.resource, x.event), style = MaterialTheme.typography.bodyMedium)
-                    Text(com.example.myapplication.events.eventWhen(x.event) + " · " + x.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                LinkRow(eventTitle(x.resource, x.event), sub = com.example.myapplication.events.eventWhen(x.event) + " · " + x.reason) { onOpen(x.resource.id) }
             }
         }
     }
 }
+
+/** Opens another saved item. */
+@Composable
+private fun LinkRow(title: String, color: Color = MaterialTheme.colorScheme.onSurface, sub: String? = null, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().tapRow("Open", onClick), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = color)
+            sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Chevron()
+    }

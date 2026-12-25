@@ -9,6 +9,8 @@ import javax.mail.AuthenticationFailedException
 import javax.mail.Flags
 import javax.mail.Session
 import javax.mail.internet.InternetAddress
+import javax.mail.internet.MimeBodyPart
+import javax.mail.internet.MimeMultipart
 import javax.mail.internet.MimeMessage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -37,7 +39,7 @@ class GmailTest {
     }
 
     @Test fun firstSyncReadsRecentMailOnlyAndLeavesItUnread() {
-        deliver("old", daysAgo = 60); deliver("Interview – tomorrow", daysAgo = 1)
+        deliver("old", daysAgo = 200); deliver("Interview – tomorrow", daysAgo = 1)
         val m = fetch().mails.single()
         assertEquals("Interview – tomorrow", m.subject); assertEquals("Zoë <jobs@example.com>", m.sender)
         assertFalse(inbox.messages.any { it.flags.contains(Flags.Flag.SEEN) })
@@ -49,6 +51,18 @@ class GmailTest {
         assertEquals(0, b.mails.size); assertEquals(a.lastUid, b.lastUid)
         deliver("two")
         assertEquals(listOf("two"), fetch(b.uidValidity, b.lastUid).mails.map { it.subject })
+    }
+
+    @Test fun readsTextAndInvitationOnlyWhereWantedAndLeavesItUnread() {
+        fun part(body: String, type: String, file: String? = null) = MimeBodyPart().apply { setContent(body, type); setHeader("Content-Type", type); file?.let { fileName = it; disposition = "attachment" } }
+        val m = MimeMessage(Session.getInstance(Properties())); m.setFrom(InternetAddress("a@example.com")); m.setSubject("Invitation: review")
+        m.setContent(MimeMultipart(part("See you there", "text/plain; charset=utf-8"), part("BEGIN:VEVENT", "text/calendar; charset=utf-8"), part("secret file", "text/plain", "notes.txt"))); m.saveChanges()
+        inbox.appendMessage(m, Flags(), Date(now)); deliver("Newsletter")
+        val mails = fetchNew("me@example.com", "secret", null, 0, now, props()) { it.subject.startsWith("Invitation") }.mails
+        val a = mails.first { it.subject == "Invitation: review" }
+        assertEquals("See you there", a.text?.trim()); assertEquals("BEGIN:VEVENT", a.calendar?.trim())
+        assertNull(mails.first { it.subject == "Newsletter" }.text)
+        assertFalse(inbox.messages.any { it.flags.contains(Flags.Flag.SEEN) })
     }
 
     @Test fun emptyInboxStillSetsACheckpoint() {

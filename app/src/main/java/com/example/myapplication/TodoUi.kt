@@ -1,5 +1,9 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.MoreButton
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import com.example.myapplication.ui.theme.AppIcons
 import android.widget.Toast
@@ -39,7 +43,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -225,14 +228,14 @@ internal fun tomorrowAt(t: TodoEntity): Long {
     return Calendar.getInstance().apply { timeInMillis = tomorrow; set(Calendar.HOUR_OF_DAY, cal.get(Calendar.HOUR_OF_DAY)); set(Calendar.MINUTE, cal.get(Calendar.MINUTE)) }.timeInMillis
 }
 
-private class MenuScope { val entries = mutableListOf<Pair<String, () -> Unit>>(); fun item(label: String, onClick: () -> Unit) { entries += label to onClick } }
+internal class MenuScope { val entries = mutableListOf<Pair<String, () -> Unit>>(); fun item(label: String, onClick: () -> Unit) { entries += label to onClick } }
 
 @Composable
-private fun RowMenu(build: MenuScope.() -> Unit) {
+internal fun RowMenu(label: String = "Task actions", build: MenuScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     val items = MenuScope().apply(build).entries
     Box {
-        IconButton(onClick = { open = true }) { Icon(AppIcons.MoreVert, "Task actions") }
+        IconButton(onClick = { open = true }) { Icon(AppIcons.MoreVert, label) }
         DropdownMenu(open, { open = false }) { items.forEach { (label, act) -> DropdownMenuItem({ Text(label) }, { open = false; act() }) } }
     }
 }
@@ -242,7 +245,7 @@ private fun RowMenu(build: MenuScope.() -> Unit) {
 /** Create (initial = null) or edit a task. Saving never loses the task: a reminder that cannot be set only produces a notice. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun TaskEditorSheet(initial: TodoEntity?, hadReminder: Boolean, onDelete: (() -> Unit)? = null, onDismiss: () -> Unit) {
+fun TaskEditorSheet(initial: TodoEntity?, hadReminder: Boolean, onDelete: (() -> Unit)? = null, onSave: () -> Unit = {}, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val gate = rememberNotifGate()
@@ -303,7 +306,7 @@ fun TaskEditorSheet(initial: TodoEntity?, hadReminder: Boolean, onDelete: (() ->
                         val ok = saveTodo(ctx, task, wantReminder)
                         if (!ok && wantReminder) withContext(Dispatchers.Main) { Toast.makeText(ctx, "Saved, but that reminder time has already passed", Toast.LENGTH_LONG).show() }
                     }
-                    onDismiss()
+                    onSave(); onDismiss()
                 }) { Text("Save") }
             }
         }
@@ -322,13 +325,13 @@ internal fun TodayTasksBlock(todos: List<TodoEntity>, done: List<TodoEntity>, pr
             if (total > 0) com.example.myapplication.ui.components.LevelRing(doneToday / total.toFloat(), Modifier.clearAndSetSemantics { contentDescription = "$doneToday of $total done" }, size = 40.dp, stroke = 4.dp) {
                 Text("$doneToday/$total", style = MaterialTheme.typography.bodySmall, color = c.textPrimary)
             }
-            TextButton(onClick = onAdd) { Icon(AppIcons.Add, null, Modifier.size(18.dp)); Text(" Add") }
+            ActionButton("Add", AppIcons.Add, onClick = onAdd)
         }
         if (todos.isEmpty() && done.isEmpty()) Text("Nothing due today. Add a task, or tap the mic and say it.", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
         todos.take(5).forEach { t -> TodoRow(t, now, t.id in remindIds, { on -> onToggle(t, on) }, { onOpen(t) }) }
         // finished today stay here, struck through, so a tick can be undone where it was made
         done.take(3).forEach { t -> TodoRow(t, now, false, { on -> onToggle(t, on) }, { onOpen(t) }) }
-        TextButton(onClick = onOpenAll, Modifier.padding(horizontal = Spacing.sm)) { Text(if (todos.size > 5) "View all tasks (${todos.size - 5} more today)" else "View all tasks") }
+        MoreButton(if (todos.size > 5) "View all tasks (${todos.size - 5} more today)" else "View all tasks", Modifier.padding(horizontal = Spacing.sm), onOpenAll)
     }
 }
 
@@ -364,21 +367,21 @@ internal fun ChoosePrioritiesDialog(open: List<TodoEntity>, chosen: List<String>
             if (open.isEmpty()) Text("No open tasks yet. Add one first.")
             open.forEach { t ->
                 val on = t.id in picked
-                Row(Modifier.fillMaxWidth().clickable(enabled = on || picked.size < 3) { picked = if (on) picked - t.id else picked + t.id },
+                Row(Modifier.fillMaxWidth().toggleable(on, enabled = on || picked.size < 3, role = Role.Checkbox) { picked = if (on) picked - t.id else picked + t.id }.defaultMinSize(minHeight = 48.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(on, null, enabled = on || picked.size < 3)
                     Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = { onSave(picked) }) { Text("Save") } },
+    }, confirmButton = { Button(onClick = { onSave(picked) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = { onSave(emptyList()) }) { Text("Clear") } })
 }
 
 /** Tappable group header with a chevron, like the Morning / Workload groups of a day planner. */
 @Composable
 private fun SectionHeader(text: String, open: Boolean, color: androidx.compose.ui.graphics.Color, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(Radius.medium).clickable(onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle)
+    Row(Modifier.fillMaxWidth().clip(Radius.medium).clickable(onClickLabel = if (open) "Collapse" else "Expand", role = Role.Button, onClick = onToggle).defaultMinSize(minHeight = 48.dp)
         .padding(start = Spacing.sm, top = Spacing.md, bottom = Spacing.xs, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (open) AppIcons.ExpandMore else AppIcons.ChevronRight, null, Modifier.size(20.dp), tint = color)
         Text(text, Modifier.padding(start = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = color)

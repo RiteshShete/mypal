@@ -1,12 +1,18 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.AltButton
+import androidx.compose.material3.Button
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.defaultMinSize
 import com.example.myapplication.ui.theme.AppIcons
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -81,14 +86,14 @@ fun LearningScreen() {
                     StageRow(t, p)
                     t.takeaway?.let { Text("“$it”", color = p.ink, fontSize = 14.sp, lineHeight = 20.sp) }
                     t.applyNote?.let { Text("Applied: $it", color = p.muted, fontSize = 13.sp) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (t.status != "completed" && t.resourceUrl != null) PillButton("Start", p, filled = true) {
+                    FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (t.status != "completed" && t.resourceUrl != null) PillButton("Start", filled = true) {
                             io { startTask(ctx, t) }
                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(t.resourceUrl))) }
-                        } else if (t.resourceUrl != null) PillButton("Open", p, filled = false) {
+                        } else if (t.resourceUrl != null) PillButton("Open", filled = false) {
                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(t.resourceUrl))) }
                         }
-                        PillButton(if (t.status == "completed") "Edit reflection" else "Reflect", p, filled = t.resourceUrl == null && t.status != "completed") { reflecting = t }
+                        PillButton(if (t.status == "completed") "Edit reflection" else "Reflect", filled = t.resourceUrl == null && t.status != "completed") { reflecting = t }
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                             if (t.status != "completed") IconButton(onClick = { remindFor = t }) { Icon(AppIcons.Notifications, "Remind me", tint = p.muted) }
                             IconButton(onClick = { io { dao.delete(t.id) } }) { Icon(AppIcons.Delete, "Delete task", tint = p.muted) }
@@ -107,13 +112,9 @@ fun LearningScreen() {
 private fun LocalContextCompat() = androidx.compose.ui.platform.LocalContext.current
 
 @Composable
-private fun PillButton(label: String, p: TodayPalette, filled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(20.dp)).then(if (filled) Modifier.background(p.accent) else Modifier.border(BorderStroke(1.dp, p.border), RoundedCornerShape(20.dp)))
-        .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (label == "Start" || label == "Open") Icon(AppIcons.OpenInNew, null, Modifier.padding(end = 6.dp).size(16.dp), tint = if (filled) androidx.compose.ui.graphics.Color.White else p.muted)
-        else Icon(AppIcons.EditNote, null, Modifier.padding(end = 6.dp).size(18.dp), tint = if (filled) androidx.compose.ui.graphics.Color.White else p.muted)
-        Text(label, color = if (filled) AppTheme.colors.onPrimary else p.ink, fontSize = 14.sp)
-    }
+private fun PillButton(label: String, filled: Boolean, onClick: () -> Unit) {
+    val icon = if (label == "Start" || label == "Open") AppIcons.OpenInNew else AppIcons.EditNote
+    if (filled) ActionButton(label, icon, onClick = onClick) else AltButton(label, icon, onClick)
 }
 
 /** Consumed, understood and applied are shown separately so "I read it" is never mistaken for "I learned it". */
@@ -124,9 +125,9 @@ private fun StageRow(t: LearningTaskEntity, p: TodayPalette) {
         listOf("Consumed" to t.consumed, "Understood" to t.understood, "Applied" to t.applied).forEachIndexed { i, (label, on) ->
             // lavender -> green -> amber: progress, never the red used for warnings
             val tint = when (i) { 0 -> p.tints[0]; 1 -> p.tints[2]; else -> AppTheme.colors.warningTint }
-            Row(Modifier.clip(Radius.medium).background(if (on) tint.bg else p.bg).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (on) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked, null, Modifier.size(15.dp), tint = if (on) tint.fg else p.muted)
-                Text(" $label", color = if (on) tint.fg else p.muted, fontSize = 12.sp)
+            Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (on) Icon(AppIcons.CheckCircle, null, Modifier.size(15.dp), tint = if (on) tint.fg else p.muted)
+                Text(if (on) " $label" else "Not ${label.lowercase()}", color = if (on) tint.fg else p.muted, fontSize = 12.sp)
             }
         }
     }
@@ -153,13 +154,13 @@ private fun ReflectDialog(t: LearningTaskEntity, onDismiss: () -> Unit, onSave: 
                 if (applied) OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("Where or how did you use it?") })
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(Reflection(consumed, understood, applied, takeaway, note)) }) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(Reflection(consumed, understood, applied, takeaway, note)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable
 private fun CheckLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onChange); Text(label, Modifier.padding(start = 4.dp), fontSize = 15.sp)
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, null); Text(label, Modifier.padding(start = 12.dp), fontSize = 15.sp)
     }
 }

@@ -1,5 +1,11 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.ActionButton
+import com.example.myapplication.ui.components.MoreButton
+import com.example.myapplication.ui.components.tapRow
+import com.example.myapplication.ui.components.Chevron
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.defaultMinSize
 import com.example.myapplication.ui.theme.AppIcons
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -7,7 +13,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
@@ -16,7 +21,6 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,14 +118,15 @@ internal fun rememberMinute(): androidx.compose.runtime.State<Long> {
     }
 }
 
-internal fun greeting(now: Long) = when (com.example.myapplication.mood.minuteOfDay(now) / 60) { in 0..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
+/** The night belongs to the evening before it: morning starts at 5. */
+internal fun greeting(now: Long) = when (com.example.myapplication.mood.minuteOfDay(now) / 60) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
 @Composable
 private fun feedbackLabel(k: String?) = ActionKinds.firstOrNull { it.first == k }?.second ?: "Done"
 
 /** Home. At most 3 picks, each with a "why this" reason; handled items stay visible, struck through, and can be undone. */
 @Composable
-fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: () -> Unit, onViewEvents: () -> Unit, onOpenReminders: () -> Unit, onOpenTasks: () -> Unit, onOpenWorkouts: () -> Unit, onOpenMood: () -> Unit,
+fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onOpenEmail: () -> Unit, onViewAll: () -> Unit, onViewEvents: () -> Unit, onOpenReminders: () -> Unit, onOpenTasks: () -> Unit, onOpenWorkouts: () -> Unit, onOpenMood: () -> Unit,
                 onOpenResource: (String) -> Unit = {}, onOpenEvent: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val p = todayPalette()
@@ -163,6 +168,9 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
     val moods by db.moods().observeAll().collectAsState(initial = emptyList())
     val showWorkout = com.example.myapplication.profile.Prefs.workoutOn(ctx) &&
         (wSlots.any { it.dayOfWeek == com.example.myapplication.workout.isoDow(java.util.GregorianCalendar()) } || wSessions.any { it.date == todayIso })
+    val mail by remember { com.example.myapplication.email.observeMail(ctx) }.collectAsState(initial = emptyList())
+    val pressingMail = remember(mail, now / 60_000) { com.example.myapplication.email.pressing(mail, now) }
+    var planning by remember { mutableStateOf<com.example.myapplication.email.OpenMail?>(null) }
     var addingTask by remember { mutableStateOf(false) }
     var draftTask by remember { mutableStateOf<com.example.myapplication.data.TodoEntity?>(null) }
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
@@ -223,6 +231,7 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (com.example.myapplication.profile.Prefs.checkInCard(ctx)) TodayCheckInBlock(moods, onOpenMood)
                 TodaySuggestion(moods, todos, wSlots, wSessions, taskReminders, onOpenWorkouts)
+                pressingMail.firstOrNull()?.let { m -> MailCard(m.item, pressingMail.size, now, onPlan = { planning = m }, onHandled = { io { db.emails().setHandled(m.ids) } }, onAll = onOpenEmail) }
             }
         }
         // the three that matter, then what's coming: both only for today, and only when there is something to show
@@ -276,7 +285,7 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
             ResourceCard(displayTitle(r), k.category, rec.topics.take(1), { onOpenResource(r.id) }, summary = r.aiSummary ?: r.description,
                 icon = k.icon(), label = k.label, footer = resourceFooter(r)) { WhyLine(rec.reason) }
         }
-        item { TextButton(onClick = onViewAll) { Text("View all in Inbox") } }
+        item { MoreButton("View all in Inbox", onClick = onViewAll) }
         if (pinned.isNotEmpty()) {
             item { Text("Your events", Modifier.padding(start = 8.dp, top = 8.dp), color = p.ink, style = MaterialTheme.typography.titleLarge) }
             items(pinned, key = { "pin-" + it.first.id }) { (r, e, f) ->
@@ -316,6 +325,7 @@ fun TodayScreen(onOpenRhythm: () -> Unit, onOpenProfile: () -> Unit, onViewAll: 
     if (choosing) ChoosePrioritiesDialog(com.example.myapplication.todo.pendingSorted(todos, now).take(40), chosen,
         onSave = { ids -> com.example.myapplication.profile.Prefs.setPriorities(ctx, todayIso, ids); chosen = ids; choosing = false }, onDismiss = { choosing = false })
     if (addingTask) TaskEditorSheet(null, false) { addingTask = false }
+    planning?.let { m -> PlanDialog(m, now) { planning = null } }
     draftTask?.let { d -> TaskEditorSheet(d, false) { draftTask = null } }
     openTask?.let { t -> TaskEditorSheet(t, t.id in remindIds, onDelete = { io { com.example.myapplication.todo.deleteTodo(ctx, t.id) } }, onDismiss = { openTask = null }) }
 }
@@ -341,17 +351,18 @@ private fun UpNextBlock(items: List<com.example.myapplication.dashboard.UpNext>,
     Column(Modifier.fillMaxWidth().clip(CardShape).background(p.card).padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Up next", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = p.ink)
-            TextButton(onClick = onAll) { Text("All reminders") }
+            MoreButton("All reminders", onClick = onAll)
         }
         items.forEach { u ->
             val sameDay = com.example.myapplication.events.isoDay(u.at) == today
             val time = if (u.allDay) (if (sameDay) "Today" else "Tomorrow") else (if (sameDay) "" else "Tomorrow\n") + timeLabel(com.example.myapplication.mood.minuteOfDay(u.at))
-            Row(Modifier.fillMaxWidth().clickable { onOpen(u) }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().tapRow { onOpen(u) }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(time, Modifier.requiredWidth(72.dp), style = MaterialTheme.typography.labelSmall, color = p.muted)
                 Column(Modifier.weight(1f)) {
                     Text(u.title, style = MaterialTheme.typography.bodyLarge, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(u.what, style = MaterialTheme.typography.bodySmall, color = p.muted)
                 }
+                Chevron()
             }
         }
     }
@@ -366,10 +377,10 @@ private fun WhyLine(reason: String) = Row(verticalAlignment = Alignment.Top) {
 
 @Composable
 private fun CheckRow(r: ResourceEntity, p: TodayPalette, checked: Boolean, trailing: String, trailingIcon: ImageVector?, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).then(if (checked) Modifier.background(p.accent) else Modifier.border(1.5.dp, p.border, RoundedCornerShape(7.dp))),
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = androidx.compose.ui.semantics.Role.Checkbox) { onToggle() }.defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).then(if (checked) Modifier.background(p.accent) else Modifier.border(1.5.dp, p.muted, RoundedCornerShape(7.dp))),
             contentAlignment = Alignment.Center) {
-            if (checked) Icon(AppIcons.Check, "Done", Modifier.size(16.dp), tint = Color.White)
+            if (checked) Icon(AppIcons.Check, null, Modifier.size(16.dp), tint = AppTheme.colors.onPrimary)
         }
         Text(displayTitle(r), Modifier.padding(start = 14.dp).weight(1f), color = if (checked) p.muted else p.ink, fontSize = 16.sp,
             textDecoration = if (checked) TextDecoration.LineThrough else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -428,12 +439,12 @@ private fun DayAgendaCard(dayIso: String, a: com.example.myapplication.dashboard
     Column(Modifier.fillMaxWidth().clip(CardShape).background(c.surface).padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            TextButton(onClick = onAdd) { Icon(AppIcons.Add, null, Modifier.size(18.dp)); Text(" Add") }
+            ActionButton("Add", AppIcons.Add, onClick = onAdd)
         }
         a.tasks.forEach { t -> TodoRow(t, now, t.id in remindIds, { on -> onToggle(t, on) }, { onOpenTask(t) }) }
         a.events.forEach { (r, e) ->
             val tint = c.category(Category.Events)
-            Row(Modifier.fillMaxWidth().clickable(onClick = onOpenEvents).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().tapRow(onClick = onOpenEvents).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(com.example.myapplication.ui.components.eventKindIcon(e.kind), null, Modifier.size(20.dp), tint = tint.fg)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(eventTitle(r, e), color = c.textPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -441,7 +452,7 @@ private fun DayAgendaCard(dayIso: String, a: com.example.myapplication.dashboard
                 }
             }
         }
-        if (a.workoutStatus != null || a.workoutMinutes != null) Row(Modifier.fillMaxWidth().clickable(onClick = onOpenWorkouts).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (a.workoutStatus != null || a.workoutMinutes != null) Row(Modifier.fillMaxWidth().tapRow(onClick = onOpenWorkouts).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.FitnessCenter, null, Modifier.size(20.dp), tint = c.textSecondary)
             Text(when (a.workoutStatus) { null -> "Workout planned at ${timeLabel(a.workoutMinutes!!)}"; else -> "Workout " + com.example.myapplication.workout.statusLabel(a.workoutStatus).lowercase() },
                 Modifier.padding(start = 12.dp), color = c.textPrimary, style = MaterialTheme.typography.bodyLarge)

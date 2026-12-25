@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.components.TextButton
+import com.example.myapplication.ui.components.ActionButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -31,10 +33,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.example.myapplication.ui.components.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -92,7 +93,7 @@ fun NotifNotice(gate: NotifGate) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Notifications are off, so reminders will be saved but nothing will show.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = gate.request) { Text("Allow") }
+                if (Build.VERSION.SDK_INT >= 33) ActionButton("Allow", onClick = gate.request)
                 TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }) { Text("Open settings") }
             }
         }
@@ -106,7 +107,7 @@ fun ExactNotice() {
     if (Build.VERSION.SDK_INT < 31 || onResumeValue { exactAlarmsAllowed(ctx) }) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("May come late while the phone lies idle. Allow alarms to get it on the minute.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { openExactSettings(ctx) }) { Text("Allow") }
+        ActionButton("Allow") { openExactSettings(ctx) }
     }
 }
 
@@ -135,12 +136,12 @@ fun DateTimePicker(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
     val day = dayMs
     if (day == null) {
         val st = rememberDatePickerState()
-        DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { TextButton(onClick = { st.selectedDateMillis?.let { dayMs = it } }) { Text("Next") } },
+        DatePickerDialog(onDismissRequest = onDismiss, confirmButton = { Button(onClick = { st.selectedDateMillis?.let { dayMs = it } }) { Text("Next") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) { DatePicker(st) }
     } else {
         val ts = rememberTimePickerState(9, 0, false)
         AlertDialog(onDismissRequest = onDismiss, text = { TimePicker(ts) },
-            confirmButton = { TextButton(onClick = { onPicked(combineLocal(day, ts.hour, ts.minute)) }) { Text("Set") } },
+            confirmButton = { Button(onClick = { onPicked(combineLocal(day, ts.hour, ts.minute)) }) { Text("Set") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
     }
 }
@@ -163,7 +164,7 @@ fun ReminderQuickDialog(onPick: (Long) -> Unit, onDismiss: () -> Unit) {
 }
 
 internal fun whenText(ms: Long) = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
-private fun kindLabel(k: String) = when (k) { KIND_EVENT_START -> "Event"; KIND_EVENT_REG -> "Registration deadline"; KIND_FOLLOW_UP -> "Follow-up"; KIND_TODO -> "To-do"; KIND_WORKOUT -> "Workout"; KIND_CHECKIN -> "Check-in"; else -> "Learning" }
+private fun kindLabel(k: String) = when (k) { KIND_EVENT_START -> "Event"; KIND_EVENT_REG -> "Registration deadline"; KIND_FOLLOW_UP -> "Follow-up"; KIND_TODO -> "To-do"; KIND_WORKOUT -> "Workout"; KIND_CHECKIN -> "Check-in"; com.example.myapplication.reminders.KIND_EMAIL -> "Email"; else -> "Learning" }
 
 private fun stateText(rem: ReminderEntity, e: EventEntity?, now: Long, quiet: Quiet?): String = when {
     rem.firedAt != null -> if (rem.enabled) "Delivered " + whenText(rem.firedAt) else "Not shown: missed, blocked or no longer needed"

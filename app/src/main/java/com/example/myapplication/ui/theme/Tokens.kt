@@ -28,7 +28,7 @@ class AppColors(
     val success: Color, val successTint: Tint,
     val warning: Color, val warningTint: Tint,
     val error: Color, val errorTint: Tint,
-    val disabled: Color, val track: Color,
+    val disabled: Color, val track: Color, val control: Color, // control: the edge of an outlined button or chip, 3:1 against what it sits on
     val ring: Color, val streak: Tint, // progress rings; a day that was kept (tick on lime)
     val moods: List<Color>, val onMood: Color, // glow per mood level, very low to great, and the face drawn on it
     private val categories: Map<Category, Tint>,
@@ -48,7 +48,7 @@ val LightAppColors = AppColors(
     success = Color(0xFF1B7544), successTint = Tint(Color(0xFFE6F6EC), Color(0xFF1B7544)),
     warning = Color(0xFF9A5B00), warningTint = Tint(Color(0xFFFFF3D6), Color(0xFF8A5200)),
     error = Color(0xFFBC2F34), errorTint = Tint(Color(0xFFFCE8E8), Color(0xFFA82226)),
-    disabled = Color(0xFF9E9E9E), track = Color(0xFFE6E6E6),
+    disabled = Color(0xFF9E9E9E), track = Color(0xFFE6E6E6), control = Color(0xFF858585),
     ring = Color(0xFF7CC243), streak = Tint(Color(0xFFB9E063), Color(0xFF1B1B1B)), moods = MoodGlows, onMood = Color(0xFF1B1B1B),
     categories = mapOf(
         Category.Documents to Tint(Color(0xFFE8ECF1), Color(0xFF475569)),
@@ -71,7 +71,7 @@ val DarkAppColors = AppColors(
     success = Color(0xFF6CD29A), successTint = Tint(Color(0xFF1F3A2B), Color(0xFF6CD29A)),
     warning = Color(0xFFF2B84B), warningTint = Tint(Color(0xFF3F3420), Color(0xFFF2B84B)),
     error = Color(0xFFFF8A8E), errorTint = Tint(Color(0xFF4A2A2B), Color(0xFFFF8A8E)),
-    disabled = Color(0xFF5C5C5C), track = Color(0xFF333333),
+    disabled = Color(0xFF5C5C5C), track = Color(0xFF333333), control = Color(0xFF7D7D7D),
     ring = Color(0xFFB9E063), streak = Tint(Color(0xFFB9E063), Color(0xFF1B1B1B)), moods = MoodGlows, onMood = Color(0xFF1B1B1B),
     categories = mapOf(
         Category.Documents to Tint(Color(0xFF262B33), Color(0xFF9FB0C4)),
