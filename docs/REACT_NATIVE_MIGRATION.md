@@ -1,6 +1,6 @@
 # myPal in React Native: build plan
 
-Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: approved, step 1 in progress
+Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator. It still needs its first build in Xcode
 
 **Goal:** rebuild myPal in React Native. The Android app is built and tested on this Windows PC. The same code goes to GitHub, and you build the iPhone app from it in Xcode on your Mac.
 
@@ -195,6 +195,7 @@ Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them.
 | Item | Now | Needed |
 |---|---|---|
 | Free disk space | 36 GB, but it was between 7 and 12 GB earlier the same day | About 25 GB (my estimate). React Native needs Android's native build tools (a 745 MB download before unpacking), its own packages, and large build folders |
+| Memory | 16 GB. Building Android and running the emulator together used it all | GitHub builds the app; this PC downloads it and runs only the emulator |
 | Long file paths | Off in Windows | Turning it on needs administrator rights. React Native's Android build can fail on long paths, so I also plan to work in a short folder, `C:\mypal` |
 | Node.js, Java, Android SDK | Installed | Nothing |
 

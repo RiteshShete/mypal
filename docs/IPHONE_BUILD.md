@@ -48,7 +48,7 @@ open ios/myPal.xcworkspace
 ```
 If something looks wrong, use `npx expo prebuild -p ios --clean`. It creates the folder again from nothing, so choose your Team again afterwards.
 
-GitHub builds the iPhone app on every push and opens it in a simulator. If the **iPhone** check is green but your build fails, the cause is most likely signing or versions on the Mac. Screenshots from each run are attached to it under **Actions › App › Artifacts**.
+GitHub builds the iPhone app on every push and opens it in a simulator. That takes about 45 minutes. If the **iPhone** check is green but your build fails, the cause is most likely signing or versions on the Mac. Screenshots from each run are attached to it under **Actions › App › Artifacts**.
 
 ## 4. What works now
 
