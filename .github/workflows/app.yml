@@ -1,0 +1,66 @@
+name: App
+
+on:
+  push:
+    branches: [main, react-native]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  android:
+    name: Tests and Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx expo prebuild -p android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+        working-directory: android
+
+  iphone:
+    name: iPhone
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild -p ios
+      # for the simulator, so no Apple account is needed; Release packs the TypeScript into the app
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E 'error:|warning: .*mypal|\*\* BUILD' || { echo "The build failed"; exit 1; }
+      - name: Open it and take screenshots
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$phone" && xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/myPal.app
+          mkdir shots
+          xcrun simctl launch "$phone" com.riteshshete.mypal && sleep 15
+          xcrun simctl io "$phone" screenshot shots/today-light.png
+          xcrun simctl ui "$phone" appearance dark && sleep 3
+          xcrun simctl io "$phone" screenshot shots/today-dark.png
+          # still running after all that? launchctl lists it only while it is alive
+          xcrun simctl spawn "$phone" launchctl list | grep com.riteshshete.mypal
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screenshots, path: shots, if-no-files-found: ignore }

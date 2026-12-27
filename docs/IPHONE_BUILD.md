@@ -1,0 +1,107 @@
+# Building myPal for iPhone
+
+For anyone building the iPhone app on a Mac. The code is written on Windows, so everything Xcode needs is either in this repository or in the steps below.
+
+**Never edit the `ios` folder.** It is created on the Mac, is not stored in Git, and can be deleted at any time. Changes made in Xcode are lost the next time it is created. Settings live in `app.json`, and our Swift code will live in `targets/` and `modules/`, outside `ios`.
+
+## 1. What you need
+
+| Need | Detail |
+|---|---|
+| Xcode | 26.4 or later. Open it once so it installs its extra parts |
+| Node.js | 22.18 or later (24 recommended) |
+| CocoaPods | 1.16.2 or later: `brew install cocoapods` |
+| iPhone | iOS 16.4 or later; iOS 17 or later for widget buttons. The simulator is fine for a first look |
+| Apple account | A free one is enough for your own iPhone |
+
+## 2. First build
+
+```bash
+git clone https://github.com/RiteshShete/mypal.git
+cd mypal
+git switch react-native
+npm ci
+npx expo prebuild -p ios
+open ios/myPal.xcworkspace
+```
+Open the `.xcworkspace` file, not `.xcodeproj`.
+
+In Xcode:
+1. Select **myPal** in the left sidebar, then the **myPal** target, then **Signing & Capabilities**.
+2. Choose your account under **Team**. Do the same for every other target in the list, once there are any (section 5).
+3. If Xcode says the identifier isn't available, someone else has registered `com.riteshshete.mypal`. Tell us, so it can be changed in `app.json`. Don't change it only in Xcode.
+4. Choose your iPhone or a simulator at the top.
+5. To run without a cable to the Mac's code server, choose **Product › Scheme › Edit Scheme › Run › Build Configuration › Release**.
+6. Press **Run**.
+
+On the iPhone, the first time: turn on **Settings › Privacy & Security › Developer Mode**, then trust your account under **Settings › General › VPN & Device Management**.
+
+**With a free account** the app stops opening after 7 days. Press Run again to renew it; your data stays as long as you don't delete the app. TestFlight and the App Store need the paid Apple Developer Program.
+
+## 3. After every pull
+
+```bash
+git pull
+npm ci
+npx expo prebuild -p ios
+open ios/myPal.xcworkspace
+```
+If something looks wrong, use `npx expo prebuild -p ios --clean`. It creates the folder again from nothing, so choose your Team again afterwards.
+
+GitHub builds the iPhone app on every push and opens it in a simulator. If the **iPhone** check is green but your build fails, the cause is most likely signing or versions on the Mac. Screenshots from each run are attached to it under **Actions › App › Artifacts**.
+
+## 4. What works now
+
+| Part | Status |
+|---|---|
+| Four tabs, assistant sheet, light and dark mode, `mypal://` links | Ready |
+| Everything else | Follows the steps in [the build plan](REACT_NATIVE_MIGRATION.md#7-build-order) |
+
+This table is updated with each step.
+
+## 5. Sharing, widgets and Gmail on iPhone
+
+All three are part of the first iPhone version. **None of them is built yet.** This is how they will work, and what they need from you in Xcode.
+
+### Shared storage (needed by sharing and widgets)
+A share screen and a widget are separate small programs on iPhone, and can't read the app's data. They exchange small files with the app through an **App Group** named `group.com.riteshshete.mypal`.
+
+**In Xcode:** each target needs your Team, and the App Group must be ticked under Signing & Capabilities. If it shows in red, press the refresh button there. Free accounts support App Groups.
+
+### Sharing into myPal: with step 5, Library
+- myPal appears in the iPhone share menu for links and text.
+- It saves the item, shows "Saved to myPal" and closes. The app you shared from stays open.
+- The item appears in Library the next time myPal opens. The understanding step also happens then.
+- Swift code: `targets/share/`.
+
+**To test:** share from Safari, WhatsApp, YouTube and Notes, with myPal closed and with it open. Turn on flight mode and share again.
+
+### Widgets: with step 9
+- Today, Quick capture, Mood and Workout, drawn in SwiftUI to match the app.
+- The app writes a small file with what they show. They never open the database.
+- Ticking a task or choosing a mood in the widget needs iOS 17. On iOS 16.4 the widget opens the app instead.
+- A tap is stored and shown at once, and applied to your data when myPal next runs. Until then, a reminder for a task you ticked may still appear.
+- Swift code: `targets/widgets/`.
+
+**To test:** add each widget, close myPal fully, tick a task, then open myPal and check that it is done. Restart the iPhone and check that the widgets still show content.
+
+### Gmail: with step 8
+- Read-only, with a Google app password, as on Android. The password is kept in the iPhone's Keychain.
+- The Android mail library doesn't exist on iPhone, so we write a small one: Swift for the secure connection, using Apple's own networking, and shared TypeScript for reading mail.
+- The connection must check both the certificate and the server's name before the password is sent. `react-native-tcp-socket` is not used, because its Android version (6.4.5) doesn't check the name.
+- Sync runs when myPal opens and when you ask for it. iPhone also allows background sync, but decides itself when to run it, and stops it if you close the app from the app switcher.
+
+**To test:** connect with a real account on a real iPhone, since background sync doesn't run in the simulator. Then disconnect and check that the stored email is gone.
+
+### Later: on-device AI
+It needs the 584 MB model and a lot of memory, and Google calls its Swift version an early preview. Until then, Ask and summaries are hidden on iPhone.
+
+## 6. If the build fails
+
+| Message | What to do |
+|---|---|
+| "Signing for … requires a development team" | Choose your Team on that target |
+| "Unable to open base configuration", or missing Pods files | Run `npx expo prebuild -p ios --clean` |
+| "Sandbox: … deny" during a script step | Build Settings › **User Script Sandboxing** › No, and tell us so it can go in `app.json` |
+| "No script URL provided", or a red screen about a server | Run `npm start` on the Mac, or use the Release setting from section 2 |
+| Anything else | Copy the first red error, not the last, and open an issue with your Xcode and macOS versions |

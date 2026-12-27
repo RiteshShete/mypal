@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "myPal",
+    "slug": "mypal",
+    "scheme": "mypal",
+    "version": "2.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.riteshshete.mypal",
+      "buildNumber": "1",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.riteshshete.mypal",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "backgroundColor": "#1B1B1F",
+        "foregroundImage": "./assets/android-foreground.png",
+        "monochromeImage": "./assets/android-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Oswald-Light.ttf",
+            "./assets/fonts/Oswald-Regular.ttf",
+            "./assets/fonts/PalSans-Regular.ttf",
+            "./assets/fonts/PalSans-Medium.ttf",
+            "./assets/fonts/PalSans-SemiBold.ttf",
+            "./assets/fonts/PalSansCondensed-Medium.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-light.png",
+          "imageWidth": 120,
+          "backgroundColor": "#F2F2F2",
+          "dark": { "image": "./assets/splash-dark.png", "backgroundColor": "#121212" }
+        }
+      ]
+    ]
+  }
+}

@@ -6,6 +6,14 @@
 
 A personal assistant for Android that keeps your day, tasks, habits and learning in one place, and runs its AI **on the phone**. Your tasks, moods and activity history are stored locally and are never sent to an external AI service.
 
+> **This branch rebuilds myPal in React Native, for Android and iPhone.** The new app is at the top level, and the released Kotlin app is in `kotlin/`. Everything below describes the Kotlin app until the new one replaces it.
+>
+> - [New structure](docs/UX_AUDIT_AND_NEW_STRUCTURE.md): where each feature goes, and why
+> - [Build plan](docs/REACT_NATIVE_MIGRATION.md): steps, design and risks
+> - [Building for iPhone](docs/IPHONE_BUILD.md): from this repository to Xcode
+>
+> To run the new app on Android: `npm ci`, then `npx expo prebuild -p android`, then `npm run android`. On Windows, use a short folder such as `C:\mypal`.
+
 ## Download and install
 
 1. Download **`mypal-1.0.0.apk`** from the [latest release](https://github.com/RiteshShete/mypal/releases/latest) on your phone.
@@ -95,7 +103,7 @@ Widgets follow light and dark mode and resize. They update when you act in the a
 - All data is stored on the phone, in a Room database and app preferences.
 - AI runs on the phone with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM). Mood, activity and task history are never sent to an external API.
 - The app uses the internet only to fetch link previews for items you share or save and, if you connect it, to read your Gmail inbox directly from Google.
-- **Gmail (optional, Profile → Gmail)** connects with a Google app password over IMAP. myPal opens the inbox read-only. It reads the subjects of about the last 6 months and, for mail of the last 60 days that could be useful, the text (at most 400 emails a sync), all on the phone and never attachments. It sorts them with a small model trained on invented examples (`app/src/main/resources/mail/training.tsv`) and with what you move by hand; neither leaves the phone. It keeps only the useful emails' sender, subject, date, the sentence a date came from, a place, a price, a video call link and, for jobs, the company and outcome, never the full text. Answers in Ask that come from email are encrypted too; your questions are not. These and the app password are encrypted with a key held by the phone. Tasks, plans, interview notes, saved items and alerts made from an email are stored like any other, unencrypted. Disconnecting deletes the stored email details, Ask's answers from email, alerts and the app password, but not what you added. An app password itself allows full mail access, so remove it in your Google account when you stop using it. Tapping Directions or Check the route sends the place to your Maps app or browser.
+- **Gmail (optional, Profile → Gmail)** connects with a Google app password over IMAP. myPal opens the inbox read-only. It reads the subjects of about the last 6 months and, for mail of the last 60 days that could be useful, the text (at most 400 emails a sync), all on the phone and never attachments. It sorts them with a small model trained on invented examples (`kotlin/app/src/main/resources/mail/training.tsv`) and with what you move by hand; neither leaves the phone. It keeps only the useful emails' sender, subject, date, the sentence a date came from, a place, a price, a video call link and, for jobs, the company and outcome, never the full text. Answers in Ask that come from email are encrypted too; your questions are not. These and the app password are encrypted with a key held by the phone. Tasks, plans, interview notes, saved items and alerts made from an email are stored like any other, unencrypted. Disconnecting deletes the stored email details, Ask's answers from email, alerts and the app password, but not what you added. An app password itself allows full mail access, so remove it in your Google account when you stop using it. Tapping Directions or Check the route sends the place to your Maps app or browser.
 
 ## Tech stack
 - Kotlin 2.4, Jetpack Compose (Material 3)
@@ -114,10 +122,10 @@ Widgets follow light and dark mode and resize. They update when you act in the a
 ### Build and run
 ```bash
 git clone https://github.com/RiteshShete/mypal.git
-cd mypal
+cd mypal/kotlin
 ./gradlew installDebug        # Windows: gradlew.bat installDebug
 ```
-Or open the folder in Android Studio and press **Run**. The app ID is `com.riteshshete.mypal`.
+Or open the `kotlin` folder in Android Studio and press **Run**. The app ID is `com.riteshshete.mypal`.
 
 To add the model to a development build, use **Import model file** as above, or push it with adb:
 ```bash
@@ -146,6 +154,7 @@ Without them, the release build is produced unsigned.
 | Start at boot | Re-arm reminders after a restart |
 
 ## Tests
+Run these in `kotlin/`.
 ```bash
 ./gradlew testDebugUnitTest            # unit tests (rules, scheduling, widgets data, voice parsing, insights)
 ./gradlew connectedDebugAndroidTest    # database migrations and DAO tests; needs a device or emulator
@@ -154,7 +163,7 @@ GitHub Actions runs the unit tests and a debug build on every push to `main` and
 
 ## Project layout
 ```
-app/src/main/java/com/example/myapplication/
+kotlin/app/src/main/java/com/example/myapplication/
   ai/           on-device model: chat and analysis of saved items
   background/   WorkManager workers
   dashboard/    Today screen data (Top 3, Up next, week)
@@ -170,7 +179,7 @@ app/src/main/java/com/example/myapplication/
   voice/        voice command parsing and planning
   widgets/      Glance home-screen widgets
   workout/      workouts
-app/schemas/    exported Room database schemas (used by migration tests)
+kotlin/app/schemas/  exported Room database schemas (used by migration tests)
 docs/           design notes, reports, benchmark, font licences
 .github/        CI workflow, issue and pull-request templates
 ```
