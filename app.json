@@ -27,6 +27,7 @@
       ]
     },
     "plugins": [
+      ["expo-build-properties", { "android": { "targetSdkVersion": 37 } }],
       [
         "expo-font",
         {

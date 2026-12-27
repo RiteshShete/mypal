@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DarkTheme, DefaultTheme, NavigationContainer, type LinkingOptions, type NavigatorScreenParams } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useIsFocused, type LinkingOptions, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StyleSheet, View } from 'react-native';
 import { AssistantScreen } from '../screens/AssistantScreen.tsx';
 import { EmptyTab } from '../screens/EmptyTab.tsx';
 import { radius } from '../theme/tokens.ts';
@@ -21,11 +22,17 @@ const linking: LinkingOptions<RootParams> = {
 };
 
 /** Back goes to Today first, then closes the app. Tabs stay alive, so nothing typed or scrolled is lost. */
-const Tabs = () => (
-  <Tab.Navigator backBehavior="firstRoute" tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
-    {tabNames.map((name) => <Tab.Screen key={name} name={name} component={EmptyTab} />)}
-  </Tab.Navigator>
-);
+function Tabs() {
+  const focused = useIsFocused();
+  return (
+    // Android's screen reader would otherwise read the tab behind an open sheet; iPhone hides it by itself
+    <View style={StyleSheet.absoluteFill} importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}>
+      <Tab.Navigator backBehavior="firstRoute" tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
+        {tabNames.map((name) => <Tab.Screen key={name} name={name} component={EmptyTab} />)}
+      </Tab.Navigator>
+    </View>
+  );
+}
 
 export function Navigation() {
   const c = useColors();

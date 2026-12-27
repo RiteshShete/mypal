@@ -40,7 +40,7 @@ jobs:
 
   iphone:
     name: iPhone
-    runs-on: macos-26
+    runs-on: macos-26-intel # the Apple-chip runners often have no free machine for 15 minutes, and the job is then dropped
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +52,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E 'error:|warning: .*mypal|\*\* BUILD' || { echo "The build failed"; exit 1; }
+          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build | grep -E 'error:|warning: .*mypal|\*\* BUILD' || { echo "The build failed"; exit 1; }
       - name: Open it and take screenshots
         run: |
           phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
