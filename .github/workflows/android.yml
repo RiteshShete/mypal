@@ -1,9 +1,11 @@
+# The Kotlin app, kept until the React Native app replaces it. The new app is checked in app.yml.
 name: Android CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths: ['kotlin/**', '.github/workflows/android.yml']
 
 permissions:
   contents: read
@@ -16,6 +18,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: kotlin
     steps:
       - uses: actions/checkout@v4
 
@@ -37,4 +42,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: app/build/reports/tests/
+          path: kotlin/app/build/reports/tests/

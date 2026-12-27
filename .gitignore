@@ -1,16 +1,26 @@
 *.iml
 .gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+/kotlin/local.properties
+/kotlin/.idea/caches
+/kotlin/.idea/libraries
+/kotlin/.idea/modules.xml
+/kotlin/.idea/workspace.xml
+/kotlin/.idea/navEditor.xml
+/kotlin/.idea/assetWizardSettings.xml
 .DS_Store
-/build
-/captures
+/kotlin/build
+/kotlin/captures
 .externalNativeBuild
 .cxx
 local.properties
 .kotlin
+
+# React Native app
+node_modules/
+.expo/
+*.tsbuildinfo
+.env*.local
+# created by "npx expo prebuild", never edited by hand
+/android
+/ios
+
