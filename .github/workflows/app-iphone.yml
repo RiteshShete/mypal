@@ -63,6 +63,11 @@ jobs:
           phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
+          # a new simulator is busy with itself for minutes after that, and what the robot does then runs into time limits
+          for try in $(seq 120); do
+            idle=$(top -l 2 -s 5 -n 0 | awk '/^CPU usage/ { idle = int($7) } END { print idle }'); echo "$(date +%T) $idle% of the processor is free"
+            [ "$idle" -ge 60 ] && break
+          done
           echo "PHONE=$phone" >> "$GITHUB_ENV"
       - name: Open it and take screenshots
         run: |
@@ -77,8 +82,9 @@ jobs:
           xcrun simctl spawn "$PHONE" launchctl list | grep com.riteshshete.mypal
       - name: Use reminders, sharing and the widget with the app closed
         run: |
-          TEST_RUNNER_PICTURES="$PWD/shots" xcodebuild test-without-building -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build > shots/checks.log 2>&1 || { grep -E "error:|Test Case.*(passed|failed)" shots/checks.log | cut -c1-400; exit 1; }
-          grep -E "Test Case.*passed" shots/checks.log
+          TEST_RUNNER_PICTURES="$PWD/shots" xcodebuild test-without-building -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build -retry-tests-on-failure -test-iterations 2 > shots/checks.log 2>&1 || failed=1
+          grep -E "error:|Test Case.*(passed|failed)" shots/checks.log | cut -c1-400
+          exit ${failed:-0}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

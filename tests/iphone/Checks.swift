@@ -11,11 +11,7 @@ final class Checks: XCTestCase {
 
   /// A reminder comes while myPal is closed. Snooze brings it back, Complete finishes the task, and myPal knows when it opens.
   func test1ReminderButtonsWhileClosed() {
-    openChecks()
-    myPal.buttons["Remind me in 1 minute"].tap()
-    let allow = phone.buttons["Allow"]
-    if allow.waitForExistence(timeout: 5) { allow.tap() }
-    find(myPal, "label BEGINSWITH 'Close myPal now'")
+    remind()
     picture("1-reminder-planned")
     myPal.terminate()
 
@@ -52,13 +48,10 @@ final class Checks: XCTestCase {
   func test3TickInWidget() {
     addWidget()
     picture("9-widget-added")
-    openChecks()
-    myPal.buttons["Remind me in 1 minute"].tap()
-    find(myPal, "label BEGINSWITH 'Close myPal now'")
+    remind()
     myPal.terminate()
     XCUIDevice.shared.press(.home)
-    // not the one from the first test, which stays in the list for two minutes after it is done
-    let task = find(phone, "label BEGINSWITH 'Check ' AND NOT label ENDSWITH ', done' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
+    let task = find(phone, "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
     picture("10-widget-task")
     XCUIDevice.shared.appearance = .dark
     sleep(2)
@@ -76,9 +69,7 @@ final class Checks: XCTestCase {
 
   /// A tinted Home Screen turns every colour of a widget white, which must not hide the tasks.
   func test4WidgetOnTintedHomeScreen() {
-    openChecks()
-    myPal.buttons["Remind me in 1 minute"].tap()
-    find(myPal, "label BEGINSWITH 'Close myPal now'")
+    remind()
     editHome("Customize")
     find(phone, "label == 'Tinted'").tap()
     sleep(3)
@@ -91,6 +82,16 @@ final class Checks: XCTestCase {
     myPal.open(URL(string: "mypal://checks")!)
     XCTAssert(myPal.buttons["Remind me in 1 minute"].waitForExistence(timeout: 60), myPal.debugDescription)
     sleep(2) // the saved taps are filed right after the first screen
+  }
+
+  /// The first time, iPhone asks whether myPal may send notifications.
+  private func remind() {
+    openChecks()
+    myPal.buttons["Delete the check tasks"].tap() // those of the test before
+    myPal.buttons["Remind me in 1 minute"].tap()
+    let allow = phone.buttons["Allow"]
+    if allow.waitForExistence(timeout: 5) { allow.tap() }
+    find(myPal, "label BEGINSWITH 'Close myPal now'")
   }
 
   private func press(_ button: String, picture name: String) {
