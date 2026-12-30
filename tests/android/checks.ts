@@ -1,8 +1,8 @@
 /**
  * Uses myPal on an Android emulator as a person would, with the app closed whenever that is the hard case.
  * Every step leaves a picture, so a failed run shows where it stopped. The iPhone's version is tests/iphone/Checks.swift.
- * Needs adb, and 1.0.0 and the new app signed with the same key. The four parts (update, buttons, restart, ai) don't need
- * each other, and each wants an emulator without myPal, so GitHub runs them at the same time on four:
+ * Needs adb, and 1.0.0 and the new app signed with the same key. The five parts (update, buttons, lock, restart, ai) don't need
+ * each other, and each wants an emulator without myPal, so GitHub runs them at the same time on five:
  * OLD_APK=old.apk NEW_APK=new.apk PICTURES=shots node --test --test-name-pattern=^update tests/android/checks.ts
  */
 import assert from 'node:assert/strict';
@@ -78,6 +78,39 @@ test('buttons Snooze and Complete work while myPal is closed', async () => {
   await openChecks();
   await find(/^Check \d+: done/);
   picture('9-reminder-task-done');
+});
+
+test('lock: a locked phone shows what a reminder says only if the user chose that in 1.0.0, and Complete works there', async () => {
+  adb('install', '-g', NEW_APK);
+  shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
+  shell('locksettings set-pin 1234; settings put secure lock_screen_allow_private_notifications 0');
+  const reminderWhileLocked = async (shows: RegExp, name: string) => {
+    await remind();
+    await closeApp();
+    shell('input keyevent SLEEP');
+    await reminderComes();
+    shell('input keyevent WAKEUP');
+    await find(shows);
+    picture(name);
+    locked();
+  };
+  const locked = () => assert.match(shell('dumpsys trust'), /deviceLocked=1/, 'the phone is not locked');
+
+  root();
+  const folder = `/data/data/${APP}/shared_prefs`;
+  shell(`mkdir -p ${folder}; echo '<map><boolean name="lock_details" value="true" /></map>' > ${folder}/settings.xml; chown -R $(stat -c %u:%g /data/data/${APP}) ${folder}; restorecon -R ${folder}`);
+  await reminderWhileLocked(/^Check 1$/, '12-lock-screen-details');
+  if (!screen().some((i) => i.text === 'Complete')) await tap(/^Expand$/);
+  await tap(/^Complete$/);
+  await sleep(2000);
+  locked();
+
+  shell('wm dismiss-keyguard; sleep 1; input text 1234; input keyevent ENTER; sleep 2');
+  await openChecks();
+  await find(/^Check 1: done/);
+  shell(`am force-stop ${APP}; rm ${folder}/settings.xml`); // back to the default
+  await reminderWhileLocked(/^Task reminder$/, '13-lock-screen');
+  assert.ok(!screen().some((i) => /^Check \d/.test(i.text)), 'the locked phone shows what the reminder says');
 });
 
 test('restart of the phone: a reminder and the widget come back', async () => {

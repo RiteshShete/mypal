@@ -53,7 +53,8 @@ internal class Planned(private val json: JSONObject) {
         val card = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(ICON).setContentTitle(json.getString("title")).setContentText(json.getString("body"))
             .setContentIntent(PendingIntent.getActivity(ctx, 0, open, PI)).setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH) // Android 7; newer ones use the channel
-            // a locked phone set to hide sensitive content shows only this
+            // a locked phone set to hide sensitive content shows only the public version, unless the user switched on "Details on the lock screen" in 1.0.0
+            .setVisibility(if (ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("lock_details", false)) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(ICON).setContentTitle("myPal").setContentText("Task reminder").build())
         Shared.objects(json.getJSONArray("buttons").toString()).forEach { card.addAction(0, it.getString("title"), send(ctx, ReminderActionReceiver::class.java, it.getString("id"))) }
         screen.notify(id.hashCode(), card.build())
