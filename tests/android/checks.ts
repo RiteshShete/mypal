@@ -1,0 +1,170 @@
+/**
+ * Uses myPal on an Android emulator as a person would, with the app closed whenever that is the hard case.
+ * Every step leaves a picture, so a failed run shows where it stopped. The iPhone's version is tests/iphone/Checks.swift.
+ * Needs adb, an emulator without myPal, and 1.0.0 and the new app signed with the same key:
+ * OLD_APK=old.apk NEW_APK=new.apk PICTURES=shots node --test tests/android/checks.ts
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const APP = 'com.riteshshete.mypal';
+const { OLD_APK, NEW_APK, PICTURES } = process.env as Record<string, string>;
+mkdirSync(PICTURES, { recursive: true });
+
+const adb = (...args: string[]) => execFileSync('adb', args, { maxBuffer: 1e8 });
+const shell = (command: string) => adb('shell', command).toString();
+const picture = (name: string) => writeFileSync(`${PICTURES}/${name}.png`, adb('exec-out', 'screencap -p'));
+
+test('an update from 1.0.0 keeps the tasks, the reminders and the placed widget', async () => {
+  adb('install', '-g', OLD_APK); // -g allows notifications
+  await addOldTask('Buy milk', 'Today', false);
+  await addOldTask('Call Sam', 'Tomorrow', true);
+  await addWidget();
+  await find(/Buy milk/);
+  picture('1-widget-in-1.0.0');
+
+  adb('install', '-r', NEW_APK);
+  await openChecks();
+  await find(/^Buy milk: open$/);
+  await find(/^Call Sam: open, reminder at /);
+  picture('2-tasks-after-update');
+  assert.match(shell('dumpsys alarm'), /ReminderAlarmReceiver/, 'the reminder is not planned');
+  home();
+  await find(/^Buy milk, .*Tap to mark done$/);
+  picture('3-widget-after-update');
+  shell('cmd uimode night yes');
+  await sleep(3000);
+  picture('4-widget-dark');
+  shell('cmd uimode night no');
+});
+
+test('a tick in the widget while myPal is closed finishes the task', async () => {
+  await closeApp();
+  await tap(/^Buy milk, .*Tap to mark done$/);
+  await find(/^Buy milk, done/);
+  picture('5-widget-ticked');
+  notOpened();
+  await openChecks();
+  await find(/^Buy milk: done$/);
+  picture('6-ticked-task-done');
+});
+
+test('Snooze and Complete work while myPal is closed', async () => {
+  shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
+  await remind();
+  await closeApp();
+  await press(/^Snooze/, '7-reminder');
+  await closeApp();
+  await press(/^Complete$/, '8-reminder-after-snooze');
+  notOpened();
+  await openChecks();
+  await find(/^Check \d+: done$/);
+  picture('9-reminder-task-done');
+});
+
+test('a reminder and the widget come back after a restart', async () => {
+  await remind();
+  adb('reboot');
+  adb('wait-for-device', 'shell', 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
+  await reminderComes();
+  shell('wm dismiss-keyguard');
+  home();
+  await find(/^Check \d+, .*Tap to mark done$/, 60);
+  picture('10-after-restart');
+});
+
+// ---- steps
+
+async function addOldTask(title: string, due: string, reminder: boolean) {
+  shell(`am start -W -n ${APP}/com.example.myapplication.MainActivity --es open addtask`);
+  await tap(/^Task$/);
+  shell(`input text '${title.replaceAll(' ', '%s')}'`);
+  if (shell('dumpsys input_method').includes('mInputShown=true')) shell('input keyevent BACK'); // the keyboard covers the rest
+  await tap(RegExp(`^${due}$`));
+  if (reminder) shell(`input tap 960 ${(await find(/^Remind me when due$/)).y}`); // the switch at the end of that line
+  picture(`0-${due}`);
+  await tap(/^Save$/);
+  await sleep(2000);
+}
+
+async function addWidget() {
+  home();
+  shell('input swipe 540 1100 540 1100 1500'); // a long press
+  await tap(/^Widgets$/);
+  await tap(/^Search/);
+  shell('input text myPal');
+  picture('0-widget-search');
+  await tap(/^myPal/);
+  await tap(/^Today/);
+  await tap(/^Add/);
+  home();
+}
+
+async function openChecks() {
+  shell(`am start -W -a android.intent.action.VIEW -d mypal://checks ${APP}`);
+  await find(/^Remind me in 1 minute$/, 60);
+}
+
+async function remind() {
+  await openChecks();
+  await tap(/^Remind me in 1 minute$/);
+  await find(/^Close myPal now/);
+}
+
+async function press(button: RegExp, name: string) {
+  await reminderComes();
+  shell('cmd statusbar expand-notifications');
+  await find(button);
+  picture(name);
+  await tap(button);
+  await sleep(2000);
+  shell('cmd statusbar collapse');
+}
+
+async function reminderComes() {
+  for (const end = Date.now() + 120_000; !/NotificationRecord.*mypal/.test(shell('dumpsys notification')); await sleep(2000)) {
+    if (Date.now() > end) fail('no reminder came');
+  }
+}
+
+/** As when Android needs the memory. A force stop would also remove the alarms, which no user does by accident. */
+async function closeApp() {
+  home();
+  for (const end = Date.now() + 60_000; shell(`am kill ${APP}; pidof ${APP} || true`).trim(); await sleep(1000)) {
+    if (Date.now() > end) fail('myPal is still running');
+  }
+}
+
+const notOpened = () => assert.doesNotMatch(shell('dumpsys activity activities | grep ResumedActivity'), /mypal/, 'this must not open myPal');
+const home = () => { shell('input keyevent HOME'); };
+
+// ---- the screen
+
+interface Item { text: string; x: number; y: number }
+
+function screen(): Item[] {
+  const xml = adb('exec-out', 'uiautomator dump /dev/tty').toString(); // empty while something moves
+  return [...xml.matchAll(/ text="([^"]*)"[^>]* content-desc="([^"]*)"[^>]* bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, text, label, left, top, right, bottom]) =>
+    ({ text: text || label, x: (+left + +right) >> 1, y: (+top + +bottom) >> 1 }));
+}
+
+async function find(what: RegExp, seconds = 25): Promise<Item> {
+  for (const end = Date.now() + seconds * 1000; ; await sleep(500)) {
+    const items = screen(), item = items.find((i) => what.test(i.text));
+    if (item) return item;
+    if (Date.now() > end) fail(`not found: ${what}\n${items.map((i) => i.text).filter(Boolean).join('\n')}`);
+  }
+}
+
+async function tap(what: RegExp) {
+  const { x, y } = await find(what);
+  shell(`input tap ${x} ${y}`);
+}
+
+function fail(why: string): never {
+  picture('failed');
+  assert.fail(why);
+}

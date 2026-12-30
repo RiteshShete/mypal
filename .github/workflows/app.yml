@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: app-${{ github.ref }}
+  group: checks-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -38,6 +38,38 @@ jobs:
       # signed with a public test key, so it can't update an installed myPal
       - uses: actions/upload-artifact@v7
         with: { name: android-test-app, path: android/app/build/outputs/apk/release/app-release.apk, retention-days: 7 }
+
+  emulator:
+    name: Android on an emulator
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: android-test-app }
+      - name: Get 1.0.0, and sign both with one key, so that the new app can update it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v1.0.0 -p '*.apk' -O old.apk
+          keytool -genkeypair -keystore test.jks -storepass testtest -alias test -dname CN=test -keyalg RSA
+          for apk in old.apk app-release.apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks test.jks --ks-pass pass:testtest $apk; done
+      - name: Start an emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"; image='system-images;android-36;google_apis;x86_64'
+          (yes || true) | "$tools/sdkmanager" --install emulator "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; settings put global hide_error_dialogs 1' || { tail -30 emulator.log; exit 1; }
+      - name: Update 1.0.0, then use reminders and the widget with the app closed
+        run: node --test tests/android/checks.ts
+        env: { OLD_APK: old.apk, NEW_APK: app-release.apk, PICTURES: shots }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: android-screenshots, path: shots, if-no-files-found: ignore }
 
   iphone:
     name: iPhone
