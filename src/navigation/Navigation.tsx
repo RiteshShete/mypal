@@ -42,7 +42,7 @@ export function Navigation() {
   return (
     <NavigationContainer theme={theme} linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Tabs" component={Tabs} />
+        <Stack.Screen name="Tabs" component={Tabs} options={{ title: 'myPal' /* on the iPhone's back button */ }} />
         <Stack.Screen name="Checks" component={ChecksScreen} options={{ headerShown: true }} />
         <Stack.Screen name="Assistant" component={AssistantScreen} options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true, sheetCornerRadius: radius.xl, contentStyle: { backgroundColor: c.surface } }} />
       </Stack.Navigator>

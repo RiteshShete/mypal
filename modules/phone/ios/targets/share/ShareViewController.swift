@@ -10,7 +10,7 @@ final class ShareViewController: UIViewController {
       show(message, symbol)
       UIAccessibility.post(notification: .announcement, argument: message)
       try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 3 : 1.2))
-      await extensionContext?.completeRequest(returningItems: nil)
+      extensionContext?.completeRequest(returningItems: nil)
     }
   }
 

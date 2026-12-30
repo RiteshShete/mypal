@@ -143,7 +143,8 @@ struct Ring: View {
         .stroke(Color("ring"), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
       Text("\(done)/\(total)").font(.caption.weight(.medium))
     }
-    .frame(width: 44, height: 44)
+    .frame(width: 40, height: 40)
+    .padding(2) // half of the line is drawn outside the circle
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(done) of \(total) tasks done")
   }
