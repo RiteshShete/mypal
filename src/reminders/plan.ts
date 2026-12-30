@@ -13,9 +13,9 @@ export const snoozeText = (minutes: number) => (minutes % 60 ? `${minutes} min` 
 
 /**
  * The soonest reminders still to come.
- * shortcut: only tasks, no quiet hours, and always the same snooze; the rest comes with steps 3 and 6 of the build plan.
+ * shortcut: only tasks, and no quiet hours yet; the rest comes with step 3 of the build plan.
  */
-export function planReminders(reminders: Reminder[], tasks: Task[], now: number, snoozeMinutes = 60): Planned[] {
+export function planReminders(reminders: Reminder[], tasks: Task[], now: number, snoozeMinutes: number): Planned[] {
   const open = new Map(tasks.filter((t) => t.completedAt === null).map((t) => [reminderId(t.id), t]));
   return reminders.filter((r) => open.has(r.id) && r.fireAt > now).slice(0, MOST).map((r) => {
     const task = open.get(r.id)!;

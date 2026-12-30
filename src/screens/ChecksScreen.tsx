@@ -6,7 +6,7 @@ import { Text } from '../components/Text.tsx';
 import { db } from '../data/db.ts';
 import { allTasks, reminderId, waitingReminders } from '../data/tasks.ts';
 import { ai, askForReminders } from '../phone.ts';
-import { refresh, useData } from '../refresh.ts';
+import { refresh, snooze, useData } from '../refresh.ts';
 import { timeLabel } from '../rules/dates.ts';
 import { spacing } from '../theme/tokens.ts';
 import { useColors } from '../theme/useColors.ts';
@@ -30,7 +30,8 @@ export function ChecksScreen() {
       db().runSync('INSERT INTO todos VALUES (?, ?, NULL, ?, 1, 0, NULL, 1, ?, ?)', [id, title, due, now, now]);
       db().runSync("INSERT INTO reminders VALUES (?, NULL, ?, 'todo', ?, NULL, ?, 1, NULL, ?)", [reminderId(id), id, title, due, now]);
     });
-    await refresh(1);
+    snooze.minutes = 1;
+    await refresh();
     return 'Close myPal now. The reminder comes in one minute, and Snooze brings it back after one more.';
   };
   const clean = async () => {

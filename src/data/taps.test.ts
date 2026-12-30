@@ -18,7 +18,7 @@ function home() {
   const add = (id: string, due: number, hasTime: number, priority = 0) => db.runSync('INSERT INTO todos VALUES (?, ?, NULL, ?, ?, ?, NULL, 0, 1, 1)', [id, id, due, hasTime, priority]);
   add('Rent', at(15, 17), 1, 3); add('Call', at(15), 0); add('Later', at(20), 0);
   for (const [id, fireAt] of [['Later', at(20, 9)], ['Rent', at(15, 17)]] as const) db.runSync("INSERT INTO reminders VALUES (?, NULL, ?, 'todo', ?, NULL, ?, 1, NULL, 1)", [`todo:${id}`, id, id, fireAt]);
-  const plan = (when = now) => planReminders(waitingReminders(db), allTasks(db), when);
+  const plan = (when = now) => planReminders(waitingReminders(db), allTasks(db), when, 60);
   const widget = (when = now) => todayMoments(allTasks(db), when);
   return { db, plan, widget };
 }
