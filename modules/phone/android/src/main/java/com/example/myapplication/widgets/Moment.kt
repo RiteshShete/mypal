@@ -9,7 +9,7 @@ private const val FILE = "today.json"
 private const val TICK_STAYS = 2 * 60_000L // a ticked task stays in place this long, so a wrong tap can be undone
 
 /**
- * What the Today widget shows from one moment until the next. TypeScript works them out for the coming days, so the widget
+ * What the Today widget shows from one moment (at) to the next (until). TypeScript works them out for the coming days, so the widget
  * is right at midnight without React Native running, and holds no rules of its own. Same fields in Swift (Moment.swift).
  */
 internal class Moment(private val json: JSONObject) {
@@ -25,6 +25,7 @@ internal class Moment(private val json: JSONObject) {
     }
 
     val at = json.getLong("at")
+    val until = json.getLong("until")
     val day: String = json.getString("day")
     val hello: String = json.getString("hello")
     val date: String = json.getString("date")
@@ -37,10 +38,11 @@ internal class Moment(private val json: JSONObject) {
     companion object {
         fun parse(json: String) = Shared.objects(json).map(::Moment)
         fun all(ctx: Context) = Shared.read(ctx, FILE).map(::Moment)
-        fun current(all: List<Moment>, now: Long) = all.lastOrNull { it.at <= now }
+        /** null after the last planned day. */
+        fun current(all: List<Moment>, now: Long) = all.firstOrNull { it.at <= now && now < it.until }
 
         /** When the widget next changes by itself. */
-        fun next(all: List<Moment>, now: Long) = (all.map { it.at } + all.flatMap { it.rows }.filter { it.tickedAt > 0 }.map { it.tickedAt + TICK_STAYS }).filter { it > now }.minOrNull()
+        fun next(all: List<Moment>, now: Long) = (all.flatMap { listOf(it.at, it.until) } + all.flatMap { it.rows }.filter { it.tickedAt > 0 }.map { it.tickedAt + TICK_STAYS }).filter { it > now }.minOrNull()
 
         fun ticked(all: List<Moment>, task: String, done: Boolean, now: Long): String {
             val today = current(all, now)?.day

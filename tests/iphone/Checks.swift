@@ -73,6 +73,17 @@ final class Checks: XCTestCase {
     picture("12-ticked-task-done")
   }
 
+  /// A tinted Home Screen turns every colour of a widget white, which must not hide the tasks.
+  func test4WidgetOnTintedHomeScreen() {
+    openChecks()
+    myPal.buttons["Remind me in 1 minute"].tap()
+    find(myPal, "label BEGINSWITH 'Close myPal now'")
+    editHome("Customize")
+    find(phone, "label == 'Tinted'").tap()
+    sleep(3)
+    picture("13-widget-tinted")
+  }
+
   // MARK: - Steps
 
   private func openChecks() {
@@ -89,11 +100,16 @@ final class Checks: XCTestCase {
     picture(name + "-pressed")
   }
 
-  private func addWidget() {
+  /// Holds an empty place on the Home Screen, then picks from its Edit menu.
+  private func editHome(_ choice: String) {
     XCUIDevice.shared.press(.home)
     phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 2)
     find(phone, "label == 'Edit'").tap()
-    find(phone, "label == 'Add Widget'").tap()
+    find(phone, "label == '\(choice)'").tap()
+  }
+
+  private func addWidget() {
+    editHome("Add Widget")
     let search = phone.searchFields.firstMatch
     XCTAssert(search.waitForExistence(timeout: 20), phone.debugDescription)
     search.tap()

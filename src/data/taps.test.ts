@@ -57,11 +57,13 @@ test('a shared item is saved once, however often its file is read', () => {
 
 test('the widget changes by itself: overdue at 17:00, a new day at midnight', () => {
   const moments = home().widget();
-  const seen = (when: number) => moments.findLast((m) => m.at <= when)!;
+  const seen = (when: number) => moments.find((m) => m.at <= when && when < m.until)!;
   assert.deepEqual(seen(now).tasks.map((t) => t.id), ['Call', 'Rent']); // without a time it counts from the start of the day
   assert.deepEqual(seen(at(15, 17, 1)).tasks.map((t) => [t.id, t.meta]), [['Rent', 'Overdue'], ['Call', 'Today']]);
   assert.deepEqual(seen(at(16, 8)).tasks.map((t) => [t.id, t.meta]), [['Call', 'Overdue'], ['Rent', 'Overdue']]);
   assert.deepEqual([seen(at(20, 8)).total, seen(at(20, 8)).hello, seen(at(20, 8)).day], [3, 'Good morning', '2026-12-20']);
+  assert.equal(seen(at(22, 0)), undefined); // planned for a week, then the widget asks to open myPal
+  assert.ok(seen(at(21, 23, 59)));
 });
 
 test('a ticked task keeps its place for two minutes, then only counts', () => {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Today widget shows from one moment until the next. TypeScript works them out for the coming days,
+/// What the Today widget shows from one moment (at) to the next (until). TypeScript works them out for the coming days,
 /// so the widget is right at midnight without myPal running, and holds no rules of its own.
 struct Moment: Codable {
   struct Row: Codable, Identifiable {
@@ -9,7 +9,7 @@ struct Moment: Codable {
     var tickedAt: Double?
     var tickedOn: String?
   }
-  let at: Double
+  let at, until: Double
   let day, hello, date: String
   var tasks: [Row]
   let done, total: Int
@@ -17,7 +17,8 @@ struct Moment: Codable {
   static let file = "today.json"
   static let tickStays: Double = 2 * 60_000 // a ticked task stays in place this long, so a wrong tap can be undone
   static var all: [Moment] { Shared.read(file) }
-  static func current(_ all: [Moment], _ now: Double = Shared.ms()) -> Moment? { all.last { $0.at <= now } }
+  /// nil after the last planned day.
+  static func current(_ all: [Moment], _ now: Double = Shared.ms()) -> Moment? { all.first { $0.at <= now && now < $0.until } }
 
   func rows(at now: Double) -> [Row] { tasks.filter { $0.tickedAt.map { now - $0 < Moment.tickStays } ?? true } }
   var doneCount: Int { done + tasks.filter { $0.tickedOn == day }.count }

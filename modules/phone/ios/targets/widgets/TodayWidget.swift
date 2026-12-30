@@ -24,7 +24,7 @@ struct TodayEntry: TimelineEntry {
 }
 
 struct TodayProvider: TimelineProvider {
-  private static let sample = Moment(at: 0, day: "", hello: "Good morning", date: "Wed 16 Dec", tasks: [
+  private static let sample = Moment(at: 0, until: 0, day: "", hello: "Good morning", date: "Wed 16 Dec", tasks: [
     .init(id: "1", title: "Send invoice", meta: "Overdue", late: true),
     .init(id: "2", title: "Call plumber", meta: "5:00 PM", late: false),
     .init(id: "3", title: "Read chapter 3", meta: "Today", late: false),
@@ -36,10 +36,10 @@ struct TodayProvider: TimelineProvider {
     completion(TodayEntry(date: .now, moment: context.isPreview ? Self.sample : Moment.current(Moment.all)))
   }
 
-  /// One entry for now, one for every planned moment, and one when a ticked task may go.
+  /// One entry for now, one for every planned change, and one when a ticked task may go.
   func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
     let moments = Moment.all, now = Shared.ms()
-    let changes = moments.map(\.at) + moments.flatMap(\.tasks).compactMap(\.tickedAt).map { $0 + Moment.tickStays }
+    let changes = moments.flatMap { [$0.at, $0.until] } + moments.flatMap(\.tasks).compactMap(\.tickedAt).map { $0 + Moment.tickStays }
     let times = [now] + Set(changes.filter { $0 > now }).sorted()
     completion(Timeline(entries: times.map { TodayEntry(date: Date(timeIntervalSince1970: $0 / 1000), moment: Moment.current(moments, $0)) }, policy: .never))
   }
@@ -66,6 +66,7 @@ struct TickTask: AppIntent {
 
 struct TodayView: View {
   let entry: TodayEntry
+  @Environment(\.widgetRenderingMode) private var mode
 
   var body: some View {
     content
@@ -94,7 +95,7 @@ struct TodayView: View {
         .font(.subheadline)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Color("inset"), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color("inset").opacity(mode.faint), in: RoundedRectangle(cornerRadius: 14))
       }
     } else {
       Text("Open myPal once to fill this widget").foregroundStyle(Color("textSecondary"))
@@ -133,10 +134,11 @@ struct TaskRow: View {
 
 struct Ring: View {
   let done, total: Int
+  @Environment(\.widgetRenderingMode) private var mode
 
   var body: some View {
     ZStack {
-      Circle().stroke(Color("track"), lineWidth: 4)
+      Circle().stroke(Color("track").opacity(mode.faint), lineWidth: 4)
       Circle().trim(from: 0, to: total == 0 ? 0 : min(1, Double(done) / Double(total)))
         .stroke(Color("ring"), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
       Text("\(done)/\(total)").font(.caption.weight(.medium))
@@ -145,6 +147,11 @@ struct Ring: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(done) of \(total) tasks done")
   }
+}
+
+private extension WidgetRenderingMode {
+  /// On a tinted or clear Home Screen every colour turns white. What lies behind something else has to be see-through there, or it hides it.
+  var faint: Double { self == .fullColor ? 1 : 0.2 }
 }
 
 private struct CardBackground: ViewModifier {
