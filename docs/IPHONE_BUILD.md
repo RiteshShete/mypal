@@ -55,40 +55,41 @@ open ios/myPal.xcworkspace
 ```
 This creates the `ios` folder again from nothing, so without `.env.local` you have to choose your Team again for all three targets.
 
-GitHub builds the iPhone app on every push. A robot then uses it in a simulator: it presses the reminder buttons, shares a page from Safari and ticks a task in the widget, each time with myPal closed. That takes about 45 minutes. If the **iPhone** check is green but your build fails, the cause is most likely signing or versions on the Mac. Screenshots from each run are attached to it under **Actions › App › Artifacts**.
+GitHub builds the iPhone app on every push. A robot then uses it in a simulator: it presses the reminder buttons, shares a page from Safari and ticks a task in the widget, each time with myPal closed. That takes about 45 minutes. If the **iPhone** check is green but your build fails, the cause is most likely signing or versions on the Mac. Screenshots from each run are attached to it under **Actions › App on iPhone › Artifacts**.
 
 ## 4. What works now
 
 | Part | Status |
 |---|---|
 | Four tabs, assistant sheet, light and dark mode, `mypal://` links | Ready |
+| Reminders with Complete and Snooze, also while myPal is closed | Early version. Try it under **You › Checks** until tasks have their own screens (step 4) |
+| Sharing a link or text into myPal | Early version. What you share is listed under **You › Checks** until Library is built (step 5) |
+| Today widget, medium size | Early version. The other sizes and widgets follow in step 9 |
 | Everything else | Follows the steps in [the build plan](REACT_NATIVE_MIGRATION.md#7-build-order) |
 
 This table is updated with each step.
 
 ## 5. Sharing, widgets and Gmail on iPhone
 
-All three are part of the first iPhone version. **None of them is built yet.** This is how they will work, and what they need from you in Xcode.
+All three are part of the first iPhone version. Sharing and the Today widget have an early version already; Gmail isn't built yet.
 
 ### Shared storage (needed by sharing and widgets)
-A share screen and a widget are separate small programs on iPhone, and can't read the app's data. They exchange small files with the app through an **App Group** named `group.com.riteshshete.mypal`.
+A share screen and a widget are separate small programs on iPhone, and can't read the app's data. They exchange small files with the app through an **App Group** named `group.com.riteshshete.mypal`, which all three targets need (section 2).
 
-**In Xcode:** each target needs your Team, and the App Group must be ticked under Signing & Capabilities. If it shows in red, press the refresh button there. Free accounts support App Groups.
-
-### Sharing into myPal: with step 5, Library
-- myPal appears in the iPhone share menu for links and text.
+### Sharing into myPal: early version, finished with step 5
+- myPal appears in the iPhone share menu for links and text. If you don't see it, scroll the row of apps to the end and tap **More**.
 - It saves the item, shows "Saved to myPal" and closes. The app you shared from stays open.
 - The item appears in Library the next time myPal opens. The understanding step also happens then.
-- Swift code: `targets/share/`.
+- Swift code: `modules/phone/ios/targets/share`.
 
 **To test:** share from Safari, WhatsApp, YouTube and Notes, with myPal closed and with it open. Turn on flight mode and share again.
 
-### Widgets: with step 9
-- Today, Quick capture, Mood and Workout, drawn in SwiftUI to match the app.
+### Widgets: Today has an early version, finished with step 9
+- Today, Quick capture, Mood and Workout, drawn in SwiftUI to match the app. Only Today exists so far, in the medium size.
 - The app writes a small file with what they show. They never open the database.
 - Ticking a task or choosing a mood in the widget needs iOS 17. On iOS 16.4 the widget opens the app instead.
 - A tap is stored and shown at once, and applied to your data when myPal next runs. Until then, a reminder for a task you ticked may still appear.
-- Swift code: `targets/widgets/`.
+- Swift code: `modules/phone/ios/targets/widgets`.
 
 **To test:** add each widget, close myPal fully, tick a task, then open myPal and check that it is done. Restart the iPhone and check that the widgets still show content.
 

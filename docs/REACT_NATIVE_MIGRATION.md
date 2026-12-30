@@ -1,6 +1,6 @@
 # myPal in React Native: build plan
 
-Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator. It still needs its first build in Xcode
+Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator, and still needs its first build in Xcode. Step 2 is built for both phones, and the robots on GitHub are testing it
 
 **Goal:** rebuild myPal in React Native. The Android app is built and tested on this Windows PC. The same code goes to GitHub, and you build the iPhone app from it in Xcode on your Mac.
 
@@ -22,9 +22,9 @@ The screens follow the new structure in [UX_AUDIT_AND_NEW_STRUCTURE.md](UX_AUDIT
 
 ```mermaid
 flowchart LR
-  PC["Windows PC: write code, build and test Android"] -- "push" --> GH["GitHub"]
-  GH --> CI1["Checks: tests and Android build"]
-  GH --> CI2["Checks: iPhone build on a Mac runner"]
+  PC["Windows PC: write code"] -- "push" --> GH["GitHub"]
+  GH --> CI1["Android: tests, build, and a robot that uses the app on an emulator"]
+  GH --> CI2["iPhone: build, and a robot that uses the app in a simulator"]
   GH -- "pull" --> Mac["Your Mac: create the Xcode project, open it, run"]
   Mac --> Phone["Your iPhone"]
 ```
@@ -187,9 +187,17 @@ Android users will notice two small losses: the daily summary is written in adva
 
 Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them. Finding numbers refer to section 4 of the audit.
 
-**After every step:** the Android app runs on the emulator, all tests pass, the code is pushed, and GitHub has built the iPhone version. You can pull and look at any point.
+**After every step:** the code is pushed, all tests pass, and GitHub's robots have used the app on an Android emulator and an iPhone simulator. You can pull and look at any point.
 
 **Step 2 is the checkpoint.** If one of the four fails, the plan changes before most of the work is done.
+
+### Found in step 2, for later steps
+- **Step 3:** plan the reminders again right after the update from 1.0.0, because the new app ignores the alarms the Kotlin app had set. Keep a reminder that came due while the phone was off, even if the user opens myPal before Android has reported the restart. Remove a task's notification when the task is completed inside myPal. Add quiet hours, the other kinds of reminders and time-zone changes.
+- **Step 4:** a tapped reminder opens its own task instead of the Plan tab. The temporary Checks screen goes away.
+- **Step 5:** sharing on Android.
+- **Step 6:** the user's own snooze time, the permission for exact alarms, myPal's own light or dark choice for widgets, and an answer on the export for people who move to a new iPhone.
+- **Step 9:** Today in the other sizes, and Quick capture, Mood and Workout on both phones.
+- **Step 10:** a smaller Android app. Expo's automatic removal of unused code (R8) is off, as in the Kotlin app, because it broke the start, and removed code that ticking in the widget and the AI engine need. It can go back on once Glance and LiteRT-LM have rules for it and all three are tested on a phone.
 
 ### Tests
 - **Comparing with Kotlin:** the Kotlin rules run on sample inputs and save their answers to files. TypeScript must match them. Dates and time zones are where a rewrite most easily goes wrong.
@@ -201,7 +209,7 @@ Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them.
 | Item | Now | Needed |
 |---|---|---|
 | Free disk space | 36 GB, but it was between 7 and 12 GB earlier the same day | About 25 GB (my estimate). React Native needs Android's native build tools (a 745 MB download before unpacking), its own packages, and large build folders |
-| Memory | 16 GB. Building Android and running the emulator together used it all | GitHub builds the app; this PC downloads it and runs only the emulator |
+| Memory | 16 GB. Building Android and running the emulator together used it all | GitHub builds the app and tests it on an emulator. The AI engine is tested there with a small free model, because the licence of Google's model rules out a public copy |
 | Long file paths | Off in Windows | Turning it on needs administrator rights. React Native's Android build can fail on long paths, so I also plan to work in a short folder, `C:\mypal` |
 | Node.js, Java, Android SDK | Installed | Nothing |
 
@@ -214,7 +222,7 @@ Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them.
 | Oldest Android | 7 | 7 |
 | Oldest iPhone | None | iOS 16.4 |
 
-**To check in step 2:** our AI engine and widget libraries were built for newer Kotlin versions. If they don't work with Expo's version, we raise Expo's version or use an older library.
+**Checked in step 2:** our widget library and AI engine both build with Expo's Kotlin 2.2. The AI engine was made with Kotlin 2.4, so its module skips the compiler's version check (`modules/ai/android/build.gradle`). That can go once Expo moves to Kotlin 2.4.
 
 ## 10. Risks
 
