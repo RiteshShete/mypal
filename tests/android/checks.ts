@@ -49,7 +49,7 @@ test('update, then a tick in the widget while myPal is closed finishes the task'
   picture('5-widget-ticked');
   notOpened();
   await openChecks();
-  await find(/^Buy milk: done$/);
+  await find(/^Buy milk: done/);
   picture('6-ticked-task-done');
 });
 
@@ -63,7 +63,7 @@ test('buttons Snooze and Complete work while myPal is closed', async () => {
   await press(/^Complete$/, '8-reminder-after-snooze');
   notOpened();
   await openChecks();
-  await find(/^Check \d+: done$/);
+  await find(/^Check \d+: done/);
   picture('9-reminder-task-done');
 });
 
@@ -108,8 +108,9 @@ async function addWidget() {
   await tap(/^Search/);
   shell('input text myPal');
   picture('0-widget-search');
-  await tap(/^\d+ widgets?$/); // under the app's name, which is also in the search box
-  await tap(/^Today/);
+  await tap(/Today/); // the line under the app's name lists its widgets
+  await sleep(1500);
+  await tap(/^Today$/, 'findLast'); // the widget itself, further down
   await tap(/^Add/);
   home();
 }
@@ -162,16 +163,16 @@ function screen(): Item[] {
     ({ text: text || label, x: (+left + +right) >> 1, y: (+top + +bottom) >> 1 }));
 }
 
-async function find(what: RegExp, seconds = 25): Promise<Item> {
+async function find(what: RegExp, seconds = 25, which: 'find' | 'findLast' = 'find'): Promise<Item> {
   for (const end = Date.now() + seconds * 1000; ; await sleep(500)) {
-    const items = screen(), item = items.find((i) => what.test(i.text));
+    const items = screen(), item = items[which]((i) => what.test(i.text));
     if (item) return item;
     if (Date.now() > end) fail(`not found: ${what}\n${items.map((i) => i.text).filter(Boolean).join('\n')}`);
   }
 }
 
-async function tap(what: RegExp) {
-  const { x, y } = await find(what);
+async function tap(what: RegExp, which?: 'findLast') {
+  const { x, y } = await find(what, undefined, which);
   shell(`input tap ${x} ${y}`);
 }
 
