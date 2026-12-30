@@ -64,8 +64,9 @@ jobs:
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
           # a new simulator is busy with itself for minutes after that, and what the robot does then runs into time limits
-          for try in $(seq 120); do
-            idle=$(top -l 2 -s 5 -n 0 | awk '/^CPU usage/ { idle = int($7) } END { print idle }'); echo "$(date +%T) $idle% of the processor is free"
+          for try in $(seq 40); do
+            idle=$(top -l 2 -s 5 -n 0 | awk '/^CPU usage/ { idle = int($7) } END { print idle }')
+            echo "$(date +%T) $idle% of the processor is free, busiest: $(ps -Acro pcpu,comm | sed -n '2,5p' | tr -s ' \n' ' ')"
             [ "$idle" -ge 60 ] && break
           done
           echo "PHONE=$phone" >> "$GITHUB_ENV"

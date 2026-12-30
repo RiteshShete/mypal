@@ -5,9 +5,13 @@ import XCTest
 final class Checks: XCTestCase {
   let myPal = XCUIApplication(bundleIdentifier: "com.riteshshete.mypal")
   let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  let taskInWidget = "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)"
   var banner: XCUIElement { phone.descendants(matching: .any)["NotificationShortLookView"].firstMatch }
 
-  override func setUp() { continueAfterFailure = false }
+  override func setUp() {
+    continueAfterFailure = false
+    myPal.terminate() // the robot can't use a copy that it didn't open itself
+  }
 
   /// A reminder comes while myPal is closed. Snooze brings it back, Complete finishes the task, and myPal knows when it opens.
   func test1ReminderButtonsWhileClosed() {
@@ -26,16 +30,17 @@ final class Checks: XCTestCase {
 
   /// A link shared from Safari while myPal is closed is there when it opens.
   func test2ShareFromSafari() {
-    myPal.terminate()
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     safari.open(URL(string: "https://example.com")!)
     find(safari, "label CONTAINS 'Example Domain'", timeout: 60)
+    sleep(3) // its bar is still sliding in, and a tap would miss
     picture("5-safari")
     let share = safari.buttons["Share"].firstMatch
     if !share.waitForExistence(timeout: 5) { find(safari, "label IN {'More', 'Page Menu', 'More Menu'}").tap() }
     find(safari, "label == 'Share'").tap()
+    let target = find(safari, "label == 'myPal'", timeout: 30)
     picture("6-share-menu")
-    find(safari, "label == 'myPal'", timeout: 30).tap()
+    target.tap()
     find(safari, "label == 'Saved to myPal'")
     picture("7-saved")
 
@@ -51,7 +56,7 @@ final class Checks: XCTestCase {
     remind()
     myPal.terminate()
     XCUIDevice.shared.press(.home)
-    let task = find(phone, "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
+    let task = find(phone, taskInWidget)
     picture("10-widget-task")
     XCUIDevice.shared.appearance = .dark
     sleep(2)
@@ -72,6 +77,8 @@ final class Checks: XCTestCase {
     remind()
     editHome("Customize")
     find(phone, "label == 'Tinted'").tap()
+    XCUIDevice.shared.press(.home)
+    find(phone, taskInWidget)
     sleep(3)
     picture("13-widget-tinted")
   }
@@ -119,6 +126,7 @@ final class Checks: XCTestCase {
     picture("9a-widget-search")
     find(phone, "label == 'myPal' AND elementType != \(XCUIElement.ElementType.icon.rawValue)").tap()
     find(phone, "label ENDSWITH 'Add Widget'").tap()
+    sleep(10) // Home pressed too early throws the widget away
     XCUIDevice.shared.press(.home)
     sleep(3)
   }
