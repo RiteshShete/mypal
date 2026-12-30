@@ -73,8 +73,8 @@ test('restart of the phone: a reminder and the widget come back', async () => {
   await addWidget();
   await remind();
   // Android itself, without the emulator's hardware, which didn't come back from "adb reboot". It loses every alarm and app just the same.
-  adb('root');
-  adb('wait-for-device', 'shell', 'stop; setprop sys.boot_completed 0; start; until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
+  await root();
+  adb('shell', 'stop; setprop sys.boot_completed 0; start; until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
   await reminderComes();
   shell('wm dismiss-keyguard');
   home();
@@ -84,9 +84,9 @@ test('restart of the phone: a reminder and the widget come back', async () => {
 
 test('ai: the engine on the phone answers', async () => {
   adb('install', '-g', NEW_APK);
-  adb('root');
+  await root();
   const files = `/data/data/${APP}/files`, model = `${files}/models/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm`;
-  adb('wait-for-device', 'shell', `mkdir -p ${files}/models`);
+  shell(`mkdir -p ${files}/models`);
   adb('push', MODEL, model); // a small free one, because Gemma's licence rules out a public copy
   shell(`truncate -s 584417280 ${model}; chown -R $(stat -c %u:%g /data/data/${APP}) ${files}; restorecon -R ${files}`); // Gemma's size, which myPal checks
   await openChecks();
@@ -160,6 +160,20 @@ async function closeApp() {
   for (const end = Date.now() + 60_000; shell(`am kill ${APP}; pidof ${APP} || true`).trim(); await sleep(1000)) {
     if (Date.now() > end) fail('myPal is still running');
   }
+}
+
+/** Only an emulator allows this. The connection starts again for it, and is sometimes closed just then. */
+async function root() {
+  for (let tries = 1; ; tries++) {
+    try {
+      adb('root');
+      break;
+    } catch (e) {
+      if (tries === 5) throw e;
+      await sleep(3000);
+    }
+  }
+  adb('wait-for-device');
 }
 
 const notOpened = () => assert.doesNotMatch(shell('dumpsys activity activities | grep ResumedActivity'), /mypal/, 'this must not open myPal');
