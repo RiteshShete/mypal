@@ -1,8 +1,8 @@
 /**
  * Uses myPal on an Android emulator as a person would, with the app closed whenever that is the hard case.
  * Every step leaves a picture, so a failed run shows where it stopped. The iPhone's version is tests/iphone/Checks.swift.
- * Needs adb, and 1.0.0 and the new app signed with the same key. The three parts (update, buttons, restart) don't need
- * each other, and each wants an emulator without myPal, so GitHub runs them at the same time on three:
+ * Needs adb, and 1.0.0 and the new app signed with the same key. The four parts (update, buttons, restart, ai) don't need
+ * each other, and each wants an emulator without myPal, so GitHub runs them at the same time on four:
  * OLD_APK=old.apk NEW_APK=new.apk PICTURES=shots node --test --test-name-pattern=^update tests/android/checks.ts
  */
 import assert from 'node:assert/strict';
@@ -12,10 +12,10 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const APP = 'com.riteshshete.mypal';
-const { OLD_APK, NEW_APK, PICTURES } = process.env as Record<string, string>;
+const { OLD_APK, NEW_APK, MODEL, PICTURES } = process.env as Record<string, string>;
 mkdirSync(PICTURES, { recursive: true });
 
-const adb = (...args: string[]) => execFileSync('adb', args, { maxBuffer: 1e8 });
+const adb = (...args: string[]) => execFileSync('adb', args, { maxBuffer: 1e8, timeout: 120_000 });
 const shell = (command: string) => adb('shell', command).toString();
 const picture = (name: string) => writeFileSync(`${PICTURES}/${name}.png`, adb('exec-out', 'screencap -p'));
 
@@ -72,14 +72,27 @@ test('restart of the phone: a reminder and the widget come back', async () => {
   await openChecks(); // fills the widget
   await addWidget();
   await remind();
-  adb('reboot');
-  adb('wait-for-disconnect'); // until then the old system still answers
-  adb('wait-for-device', 'shell', 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
+  // Android itself, without the emulator's hardware, which didn't come back from "adb reboot". It loses every alarm and app just the same.
+  adb('root');
+  adb('wait-for-device', 'shell', 'stop; setprop sys.boot_completed 0; start; until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
   await reminderComes();
   shell('wm dismiss-keyguard');
   home();
   await find(/^Check \d+, .*Tap to mark done$/, 60);
   picture('10-after-restart');
+});
+
+test('ai: the engine on the phone answers', async () => {
+  adb('install', '-g', NEW_APK);
+  adb('root');
+  const files = `/data/data/${APP}/files`, model = `${files}/models/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm`;
+  adb('wait-for-device', 'shell', `mkdir -p ${files}/models`);
+  adb('push', MODEL, model); // a small free one, because Gemma's licence rules out a public copy
+  shell(`truncate -s 584417280 ${model}; chown -R $(stat -c %u:%g /data/data/${APP}) ${files}; restorecon -R ${files}`); // Gemma's size, which myPal checks
+  await openChecks();
+  await tap(/^Ask the AI a question$/);
+  await find(/Paris.*\(\d+ s\)$/, 120);
+  picture('11-ai-answer');
 });
 
 // ---- steps
@@ -108,9 +121,8 @@ async function addWidget() {
   await tap(/^Search/);
   shell('input text myPal');
   picture('0-widget-search');
-  await tap(/Today/); // the line under the app's name lists its widgets
-  await sleep(1500);
-  await tap(/^Today$/, 'findLast'); // the widget itself, further down
+  await tap(/Today|^\d+ widgets$/); // the line under the app's name: its widgets, or how many
+  await tap(/^Today widget/);
   await tap(/^Add/);
   home();
 }
@@ -163,16 +175,16 @@ function screen(): Item[] {
     ({ text: text || label, x: (+left + +right) >> 1, y: (+top + +bottom) >> 1 }));
 }
 
-async function find(what: RegExp, seconds = 25, which: 'find' | 'findLast' = 'find'): Promise<Item> {
+async function find(what: RegExp, seconds = 25): Promise<Item> {
   for (const end = Date.now() + seconds * 1000; ; await sleep(500)) {
-    const items = screen(), item = items[which]((i) => what.test(i.text));
+    const items = screen(), item = items.find((i) => what.test(i.text));
     if (item) return item;
     if (Date.now() > end) fail(`not found: ${what}\n${items.map((i) => i.text).filter(Boolean).join('\n')}`);
   }
 }
 
-async function tap(what: RegExp, which?: 'findLast') {
-  const { x, y } = await find(what, undefined, which);
+async function tap(what: RegExp) {
+  const { x, y } = await find(what);
   shell(`input tap ${x} ${y}`);
 }
 

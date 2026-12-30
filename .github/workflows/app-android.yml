@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { part: [update, buttons, restart] }
+      matrix: { part: [update, buttons, restart, ai] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -71,6 +71,11 @@ jobs:
           keytool -genkeypair -keystore test.jks -storepass testtest -alias test -dname CN=test -keyalg RSA
           for apk in old.apk app-release.apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks test.jks --ks-pass pass:testtest $apk; done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH" # adb
+      - name: Get a small free AI model
+        if: matrix.part == 'ai'
+        run: |
+          curl -fsSL --retry 3 -o model.litertlm https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/f7e76881373410af03873a1d92e939495ba98f7b/SmolLM2_135M_Instruct.litertlm
+          echo 'ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37  model.litertlm' | sha256sum -c
       - name: Start an emulator
         run: |
           sudo chmod 666 /dev/kvm
@@ -82,7 +87,7 @@ jobs:
           sleep 5; kill -0 $! && timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; settings put global hide_error_dialogs 1' || { tail -30 emulator.log; exit 1; }
       - name: Use the app
         run: node --test --test-name-pattern="^${{ matrix.part }}" tests/android/checks.ts
-        env: { OLD_APK: old.apk, NEW_APK: app-release.apk, PICTURES: shots }
+        env: { OLD_APK: old.apk, NEW_APK: app-release.apk, MODEL: model.litertlm, PICTURES: shots }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "android-${{ matrix.part }}", path: shots, if-no-files-found: ignore }
