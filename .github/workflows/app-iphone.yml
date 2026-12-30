@@ -19,7 +19,7 @@ env:
 jobs:
   iphone:
     name: iPhone
-    runs-on: macos-26-intel # the Apple-chip runners often have no free machine for 15 minutes, and the job is then dropped
+    runs-on: macos-26 # sometimes none is free for 15 minutes and the job is dropped, but macos-26-intel is too slow for the simulator
     timeout-minutes: 90
     env: { APP: build/Build/Products/Release-iphonesimulator/myPal.app }
     steps:
@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.APP }}
-          key: iphone-app-${{ hashFiles('app.json', 'app.config.js', 'package-lock.json', 'index.ts', 'assets/**', 'src/**', 'modules/*/ios/**', 'modules/*/expo-module.config.json') }}
+          key: iphone-app-${{ runner.arch }}-${{ hashFiles('app.json', 'app.config.js', 'package-lock.json', 'index.ts', 'assets/**', 'src/**', 'modules/*/ios/**', 'modules/*/expo-module.config.json') }}
       - uses: actions/setup-node@v7
         if: steps.app.outputs.cache-hit != 'true'
         with: { node-version: 24, cache: npm }

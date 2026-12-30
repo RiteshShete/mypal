@@ -1,6 +1,6 @@
 # myPal in React Native: build plan
 
-Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator, and still needs its first build in Xcode. Step 2 is built for both phones, and the robots on GitHub are testing it
+Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator, and still needs its first build in Xcode. Step 2 works on the Android emulator. Its iPhone part is built, and the robot on GitHub is testing it
 
 **Goal:** rebuild myPal in React Native. The Android app is built and tested on this Windows PC. The same code goes to GitHub, and you build the iPhone app from it in Xcode on your Mac.
 
@@ -191,12 +191,19 @@ Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them.
 
 **Step 2 is the checkpoint.** If one of the four fails, the plan changes before most of the work is done.
 
+### Result of step 2 on Android
+All on an emulator with Android 16, in the release build:
+- **Data:** the update from 1.0.0 keeps tasks, their reminders and the widget on the home screen. The reminders are only planned again once myPal has been opened; step 3 changes that.
+- **Reminder:** Snooze and Complete work while myPal is closed, and a planned reminder survives a restart.
+- **Widget:** a tick works while myPal is closed, and the task is done when it opens.
+- **AI engine:** it answers a question. This was a small free model; Google's own hasn't been tried in the new app yet.
+
 ### Found in step 2, for later steps
 - **Step 3:** plan the reminders again right after the update from 1.0.0, because the new app ignores the alarms the Kotlin app had set. Keep a reminder that came due while the phone was off, even if the user opens myPal before Android has reported the restart. Remove a task's notification when the task is completed inside myPal. Add quiet hours, the other kinds of reminders and time-zone changes.
 - **Step 4:** a tapped reminder opens its own task instead of the Plan tab. The temporary Checks screen goes away.
 - **Step 5:** sharing on Android.
 - **Step 6:** the user's own snooze time, the permission for exact alarms, myPal's own light or dark choice for widgets, and an answer on the export for people who move to a new iPhone.
-- **Step 9:** Today in the other sizes, and Quick capture, Mood and Workout on both phones.
+- **Step 9:** Today in the other sizes and with its **+** button, and Quick capture, Mood and Workout on both phones.
 - **Step 10:** a smaller Android app. Expo's automatic removal of unused code (R8) is off, as in the Kotlin app, because it broke the start, and removed code that ticking in the widget and the AI engine need. It can go back on once Glance and LiteRT-LM have rules for it and all three are tested on a phone.
 
 ### Tests
