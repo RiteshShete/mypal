@@ -1,4 +1,4 @@
-import { requireNativeModule, type NativeModule } from 'expo';
+import { requireNativeModule, requireOptionalNativeModule, type NativeModule } from 'expo';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 /** What only the phone can do. Same functions in Swift and Kotlin: modules/phone. */
@@ -14,6 +14,9 @@ declare class PalPhone extends NativeModule<{ tap: () => void }> {
 }
 
 export const phone = requireNativeModule<PalPhone>('PalPhone');
+
+/** The AI on the phone; null on iPhone, where its engine comes later. Fails with words if the model isn't installed. Kotlin: modules/ai. */
+export const ai = requireOptionalNativeModule<{ ask(system: string, question: string): Promise<string> }>('PalAi');
 
 /** Asks once whether reminders may be shown; afterwards the phone answers by itself. Before Android 13 there is no question. */
 export const askForReminders = async () =>

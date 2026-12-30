@@ -5,7 +5,7 @@ import { Button } from '../components/Button.tsx';
 import { Text } from '../components/Text.tsx';
 import { db } from '../data/db.ts';
 import { allTasks, reminderId, waitingReminders } from '../data/tasks.ts';
-import { askForReminders } from '../phone.ts';
+import { ai, askForReminders } from '../phone.ts';
 import { refresh, useData } from '../refresh.ts';
 import { timeLabel } from '../rules/dates.ts';
 import { spacing } from '../theme/tokens.ts';
@@ -40,11 +40,18 @@ export function ChecksScreen() {
     return 'The check tasks are deleted';
   };
 
+  const ask = async () => {
+    setMessage('Thinking…');
+    const start = Date.now(), answer = await ai!.ask('Answer in one short sentence.', 'What is the capital of France?');
+    return `${answer.trim()} (${Math.round((Date.now() - start) / 1000)} s)`;
+  };
+
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + spacing.lg }]}>
       <Text color={c.textSecondary}>For testing until tasks have their own screens. Add the Today widget to your home screen, and share something into myPal from another app.</Text>
       <Button title="Remind me in 1 minute" onPress={run(remind)} />
       <Button title="Delete the check tasks" onPress={run(clean)} />
+      {ai && <Button title="Ask the AI a question" onPress={run(ask)} />}
       {message !== '' && <Text accessibilityLiveRegion="polite">{message}</Text>}
       <Text variant="title" accessibilityRole="header">Tasks</Text>
       {tasks.length === 0 && <Text color={c.textSecondary}>None</Text>}

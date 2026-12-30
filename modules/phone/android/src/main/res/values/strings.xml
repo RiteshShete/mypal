@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_about">Your top tasks and progress. Tick one off.</string>
+</resources>

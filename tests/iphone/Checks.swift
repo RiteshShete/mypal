@@ -59,6 +59,10 @@ final class Checks: XCTestCase {
     XCUIDevice.shared.press(.home)
     let task = find(phone, "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
     picture("10-widget-task")
+    XCUIDevice.shared.appearance = .dark
+    sleep(2)
+    picture("10b-widget-dark")
+    XCUIDevice.shared.appearance = .light
     task.tap()
     sleep(3)
     picture("11-widget-ticked")

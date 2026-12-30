@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.riteshshete.mypal'
+version = '1.0.0'
+
+android {
+  namespace "com.example.myapplication.ai"
+}
+
+// The engine was built with a newer Kotlin than Expo uses. Only this module looks past that, so nothing else hides such a warning.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions.freeCompilerArgs.add('-Xskip-metadata-version-check')
+}
+
+dependencies {
+  implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.1'
+}

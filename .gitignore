@@ -23,5 +23,6 @@ node_modules/
 # created by "npx expo prebuild", never edited by hand
 /android
 /ios
+/modules/*/android/build
 # colours for the iPhone widgets, made from src/theme/tokens.ts by the same command
 /modules/phone/ios/targets/*/Assets.xcassets

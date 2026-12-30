@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Tasks and moods must stay on the phone, so they are left out of Google's cloud backup.
+     There is no device-transfer section, so phone-to-phone transfer still moves everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="app.db" />
+        <exclude domain="database" path="app.db-wal" />
+        <exclude domain="database" path="app.db-shm" />
+        <exclude domain="file" path="pal" />
+    </cloud-backup>
+</data-extraction-rules>

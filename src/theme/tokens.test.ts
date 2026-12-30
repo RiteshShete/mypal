@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dark, light } from './tokens.ts';
 
@@ -28,3 +29,10 @@ for (const [name, c] of [['light', light], ['dark', dark]] as const) {
     for (const bg of [c.background, c.surface]) assert.ok(ratio(c.control, bg) >= 3, `${c.control} on ${bg}`);
   });
 }
+
+test('the Android widget has the same colours', () => {
+  const kotlin = readFileSync(new URL('../../modules/phone/android/src/main/java/com/example/myapplication/widgets/TodayWidget.kt', import.meta.url), 'utf8');
+  const tones = [...kotlin.matchAll(/^ {4}(\w+)\(0xFF(\w{6}), 0xFF(\w{6})\)/gm)];
+  assert.equal(tones.length, 10);
+  for (const [, name, day, night] of tones) assert.deepEqual([`#${day}`, `#${night}`], [light[name as 'surface'], dark[name as 'surface']], name);
+});

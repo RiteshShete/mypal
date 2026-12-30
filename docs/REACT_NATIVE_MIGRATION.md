@@ -59,7 +59,7 @@ Sharing, widgets and Gmail are part of it. Only on-device AI waits.
 | Feature | On iPhone | Built in |
 |---|---|---|
 | All screens, tasks, events, workouts, mood, routines, weekly review | Same code as Android | Steps 4 to 7 |
-| Reminders with Complete and Snooze | Same code as Android | Steps 2 and 3 |
+| Reminders with Complete and Snooze | Planned by the same code; our own Swift shows them and handles the buttons, also while myPal is closed | Steps 2 and 3 |
 | Voice commands | Same code as Android | Step 8 |
 | **Share into myPal** | Our own Swift share screen | Step 5 |
 | **Gmail** | Our own Swift connection, with mail reading in shared TypeScript | Step 8 |
@@ -84,25 +84,27 @@ flowchart TD
   end
   Data --> DB[("app.db")]
   Data -- "after every change" --> Planner & Snapshot
-  Planner --> Sched["Phone's notification scheduler"]
-  subgraph Native["Phone code: current Kotlin on Android, new Swift on iPhone"]
+  subgraph Native["Phone code: Kotlin on Android, Swift on iPhone. Works while the app is closed"]
+    Sched["Reminders and their buttons"]
     W["4 widgets"]
     Sh["Share screen"]
     G["Gmail connection and encryption"]
     AI["AI engine, Android only for now"]
   end
+  Planner --> Sched
   Snapshot --> W
-  W -- "taps, in a queue" --> Data
+  Sched & W -- "taps, in a queue" --> Data
   Sh -- "shared items, in a queue" --> Data
   G -- "messages" --> Data
   AI -- "answers" --> Data
 ```
 
 ### Rules that keep it safe
-1. **Only TypeScript opens `app.db`.** Android's built-in SQLite and the one inside `expo-sqlite` are separate copies. SQLite warns that two copies using one file in the same app can corrupt it. So Kotlin modules receive input and return results, and never touch the database.
-2. **Screens never contain rules.** The audit found about 50 rules inside screens, and some of the copies disagree.
-3. **Every item has a link**, such as `mypal://task/123`. Notifications, widgets and the assistant all use it, so each opens the exact item.
-4. **No screen depends on a phone-specific module.** If a module is missing, the feature is hidden.
+1. **Only TypeScript opens `app.db`.** Android's built-in SQLite and the one inside `expo-sqlite` are separate copies. SQLite warns that two copies using one file in the same app can corrupt it. So Kotlin and Swift receive input and return results, and never touch the database.
+2. **A tap outside the app is a small file.** A reminder button, a widget or the share screen shows its result at once and leaves one file. TypeScript puts it into the database when myPal next runs, and only then deletes the file, so nothing is lost if either side stops halfway.
+3. **Screens never contain rules.** The audit found about 50 rules inside screens, and some of the copies disagree.
+4. **Every item has a link**, such as `mypal://task/123`. Notifications, widgets and the assistant all use it, so each opens the exact item.
+5. **No screen depends on a phone-specific module.** If a module is missing, the feature is hidden.
 
 ### Folders
 ```
@@ -111,14 +113,16 @@ mypal/
   src/
     rules/        tasks, events, workouts, mood, rhythm, email, voice, search, dates
     data/         schema, migrations, queries
-    reminders/    planner, notification buttons
-    widgets/      snapshot, tap queue
+    reminders/    planner
+    widgets/      snapshot
     screens/      today, plan, library, you, assistant, settings
     components/   buttons, chips, cards, sheets, mood faces, rings
     navigation/  theme/
-  modules/        our Kotlin code: widgets, share, gmail, ai; and the Swift Gmail connection
-  targets/        our Swift share screen and widgets
-  plugins/        app ID, signing and launcher settings for the generated Android project
+  modules/        our Kotlin and Swift code
+    phone/        reminders, widgets, share. The iPhone share screen and widgets are in ios/targets
+    ai/           Android only
+    gmail/        from step 8
+  tests/iphone/   a robot that uses the app in GitHub's iPhone simulator
   kotlin/         the current app, until release
 ```
 `android/` and `ios/` are generated, so neither is stored in Git.
@@ -128,7 +132,7 @@ mypal/
 |---|---|---|
 | Navigation | React Navigation | Handles tabs, back and links |
 | Database | `expo-sqlite` | Can open `app.db` where it already is |
-| Notifications | `react-native-notify-kit` | Successor to Notifee, but has one maintainer. Kept behind our own code so it can be replaced |
+| Notifications | Our own Kotlin and Swift | When iPhone starts the closed app for a pressed button, React Native doesn't start at all, so no library that answers in TypeScript can handle it |
 | Voice | `expo-speech-recognition` | On-device on both phones |
 | Widgets, share, Gmail, AI on Android | Our existing Kotlin | Already works, and keeps the current look |
 | Share and widgets on iPhone | Our Swift, added to the Xcode project by `@bacons/apple-targets` | Lets the Swift files live outside the generated `ios` folder |
@@ -144,6 +148,8 @@ Today, an alarm wakes the app and the app then decides whether to show the remin
 1. The planner works out coming reminders in advance, with final text and time, after applying quiet hours, levels and event status.
 2. It gives the soonest ones to the phone, staying under iPhone's limit of 64.
 3. It plans again after every change, after a restart, after an update, and when the app opens.
+
+Complete and Snooze work without React Native. Kotlin or Swift acts at once and leaves a file for the database, as described in section 4.
 
 Android users will notice two small losses: the daily summary is written in advance, so it can be slightly out of date, and the history can't always tell "on time" from "late".
 
@@ -169,7 +175,7 @@ Android users will notice two small losses: the daily summary is written in adva
 | Step | What gets built | Done when |
 |---|---|---|
 | **1. Foundation** | Project, four empty tabs, theme, fonts, GitHub checks for both phones | It runs on the Android emulator, GitHub builds the iPhone version, and **you have opened it in Xcode** |
-| **2. Risk check** | Open a copy of a 1.0.0 database, one planned reminder with buttons, one widget with a tap, and the AI engine | All four work on Android after the app is closed. The reminder also works on iPhone |
+| **2. Risk check** | Open a copy of a 1.0.0 database, one planned reminder with buttons, one widget with a tap, and the AI engine. Added on the way: an early version of sharing and the Today widget on iPhone | All four work on Android after the app is closed. The reminder, sharing and the widget also work on iPhone |
 | **3. Rules and data** | Rules, queries, migrations, reminder planner | TypeScript gives the same answers as Kotlin on saved samples, and the 272 tests are carried over |
 | **4. Plan** | Tasks, Events, one event page, Reminders | Findings 8, 12 to 14, 17, 20 and 26 are fixed |
 | **5. Library** | Saved, search, Learning, Save a link, Trash, sharing on both phones | Findings 6, 7, 15, 28, 30 and 31 are fixed |
@@ -218,7 +224,8 @@ Findings 1 to 4, 9, 27 and 29 are general rules, so every step has to meet them.
 | Disk fills up during builds | Medium | Check free space before each step |
 | Widgets or notification buttons slower than today | Medium | Measured in step 2 |
 | Kotlin version mismatch | Medium | Checked in step 2 |
-| `react-native-notify-kit` is abandoned | Medium | Kept behind our own code |
+| `@bacons/apple-targets`, which adds our share screen and widgets to the Xcode project, falls behind Expo | Medium | It was made for SDK 55 and works with 58. It only lists our files in the project, so another tool could do the same |
+| Someone moves to a new iPhone and finds myPal empty | Medium | The data is kept out of iCloud and computer backups on purpose. Decide in step 6 whether Settings gets an export |
 | iPhone build breaks unnoticed | Low | GitHub builds it on every push |
 | Swift code works in the simulator but not on a real iPhone | Medium | You test sharing, Gmail and widgets on your iPhone after steps 5, 8 and 9 |
 | Existing users lose data | Low, but serious | Update tested with real 1.0.0 data in steps 2 and 10; way back kept open |

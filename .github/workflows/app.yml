@@ -33,7 +33,7 @@ jobs:
       - run: npm test
       - run: npx expo prebuild -p android --no-install
       # arm64-v8a is for phones, x86_64 for the emulator
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+      - run: ./gradlew assembleRelease :phone:testReleaseUnitTest -PreactNativeArchitectures=arm64-v8a,x86_64
         working-directory: android
       # signed with a public test key, so it can't update an installed myPal
       - uses: actions/upload-artifact@v7
@@ -63,7 +63,7 @@ jobs:
       - name: Build the robot that uses the app
         run: |
           ruby tests/iphone/project.rb checks
-          xcodebuild build-for-testing -quiet -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build
+          xcodebuild build-for-testing -quiet -project checks/Checks.xcodeproj -scheme Checks -destination 'generic/platform=iOS Simulator' -derivedDataPath checks/build ARCHS="$(uname -m)"
       # when nothing in the app changed, the one from an earlier run is tested again
       - id: app
         uses: actions/cache/restore@v6
