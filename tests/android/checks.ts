@@ -85,6 +85,7 @@ async function addOldTask(title: string, due: string, reminder: boolean) {
   if (shell('dumpsys input_method').includes('mInputShown=true')) shell('input keyevent BACK'); // the keyboard covers the rest
   await tap(RegExp(`^${due}$`));
   if (reminder) shell(`input tap 960 ${(await find(/^Remind me when due$/)).y}`); // the switch at the end of that line
+  await sleep(1000);
   picture(`0-${due}`);
   await tap(/^Save$/);
   await sleep(2000);
@@ -92,7 +93,11 @@ async function addOldTask(title: string, due: string, reminder: boolean) {
 
 async function addWidget() {
   home();
-  shell('input swipe 540 1100 540 1100 1500'); // a long press
+  for (let tries = 0; tries < 3 && !screen().some((i) => i.text === 'Widgets'); tries++) {
+    await sleep(2000); // a press while the Home Screen still slides in does nothing
+    shell('input swipe 540 1100 540 1100 1500'); // a long press
+    await sleep(1000);
+  }
   await tap(/^Widgets$/);
   await tap(/^Search/);
   shell('input text myPal');
