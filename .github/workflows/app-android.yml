@@ -54,7 +54,10 @@ jobs:
     name: Use it on an emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [update, buttons, restart] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -77,9 +80,9 @@ jobs:
           echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           sleep 5; kill -0 $! && timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; settings put global hide_error_dialogs 1' || { tail -30 emulator.log; exit 1; }
-      - name: Update 1.0.0, then use reminders and the widget with the app closed
-        run: node --test tests/android/checks.ts
+      - name: Use the app
+        run: node --test --test-name-pattern="^${{ matrix.part }}" tests/android/checks.ts
         env: { OLD_APK: old.apk, NEW_APK: app-release.apk, PICTURES: shots }
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: android-screenshots, path: shots, if-no-files-found: ignore }
+        with: { name: "android-${{ matrix.part }}", path: shots, if-no-files-found: ignore }

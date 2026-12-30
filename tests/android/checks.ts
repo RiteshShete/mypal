@@ -1,8 +1,9 @@
 /**
  * Uses myPal on an Android emulator as a person would, with the app closed whenever that is the hard case.
  * Every step leaves a picture, so a failed run shows where it stopped. The iPhone's version is tests/iphone/Checks.swift.
- * Needs adb, an emulator without myPal, and 1.0.0 and the new app signed with the same key:
- * OLD_APK=old.apk NEW_APK=new.apk PICTURES=shots node --test tests/android/checks.ts
+ * Needs adb, and 1.0.0 and the new app signed with the same key. The three parts (update, buttons, restart) don't need
+ * each other, and each wants an emulator without myPal, so GitHub runs them at the same time on three:
+ * OLD_APK=old.apk NEW_APK=new.apk PICTURES=shots node --test --test-name-pattern=^update tests/android/checks.ts
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const adb = (...args: string[]) => execFileSync('adb', args, { maxBuffer: 1e8 })
 const shell = (command: string) => adb('shell', command).toString();
 const picture = (name: string) => writeFileSync(`${PICTURES}/${name}.png`, adb('exec-out', 'screencap -p'));
 
-test('an update from 1.0.0 keeps the tasks, the reminders and the placed widget', async () => {
+test('update from 1.0.0 keeps the tasks, the reminders and the placed widget', async () => {
   adb('install', '-g', OLD_APK); // -g allows notifications
   await addOldTask('Buy milk', 'Today', false);
   await addOldTask('Call Sam', 'Tomorrow', true);
@@ -41,7 +42,7 @@ test('an update from 1.0.0 keeps the tasks, the reminders and the placed widget'
   shell('cmd uimode night no');
 });
 
-test('a tick in the widget while myPal is closed finishes the task', async () => {
+test('update, then a tick in the widget while myPal is closed finishes the task', async () => {
   await closeApp();
   await tap(/^Buy milk, .*Tap to mark done$/);
   await find(/^Buy milk, done/);
@@ -52,7 +53,8 @@ test('a tick in the widget while myPal is closed finishes the task', async () =>
   picture('6-ticked-task-done');
 });
 
-test('Snooze and Complete work while myPal is closed', async () => {
+test('buttons Snooze and Complete work while myPal is closed', async () => {
+  adb('install', '-g', NEW_APK);
   shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
   await remind();
   await closeApp();
@@ -65,9 +67,13 @@ test('Snooze and Complete work while myPal is closed', async () => {
   picture('9-reminder-task-done');
 });
 
-test('a reminder and the widget come back after a restart', async () => {
+test('restart of the phone: a reminder and the widget come back', async () => {
+  adb('install', '-g', NEW_APK);
+  await openChecks(); // fills the widget
+  await addWidget();
   await remind();
   adb('reboot');
+  adb('wait-for-disconnect'); // until then the old system still answers
   adb('wait-for-device', 'shell', 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
   await reminderComes();
   shell('wm dismiss-keyguard');
@@ -102,7 +108,7 @@ async function addWidget() {
   await tap(/^Search/);
   shell('input text myPal');
   picture('0-widget-search');
-  await tap(/^myPal/);
+  await tap(/^\d+ widgets?$/); // under the app's name, which is also in the search box
   await tap(/^Today/);
   await tap(/^Add/);
   home();
@@ -171,5 +177,5 @@ async function tap(what: RegExp) {
 
 function fail(why: string): never {
   picture('failed');
-  assert.fail(why);
+  assert.fail(`${why}\n---- crashes\n${adb('logcat', '-d', '-b', 'crash').toString().slice(0, 8000)}`);
 }
