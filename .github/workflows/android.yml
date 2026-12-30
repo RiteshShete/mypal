@@ -1,4 +1,4 @@
-# The Kotlin app, kept until the React Native app replaces it. The new app is checked in app.yml.
+# The Kotlin app, kept until the React Native app replaces it. The new app is checked in app-android.yml and app-iphone.yml.
 name: Android CI
 
 on:
