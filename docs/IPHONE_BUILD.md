@@ -8,7 +8,8 @@ For anyone building the iPhone app on a Mac. The code is written on Windows, so 
 
 | Need | Detail |
 |---|---|
-| Xcode | 26.4 or later. Open it once so it installs its extra parts |
+| Mac | macOS 26.2 or later, because Xcode 26.4 needs it. [Apple's list](https://support.apple.com/en-us/122867) has two Intel MacBook Pros: the 16-inch from 2019, and the 13-inch from 2020 with four Thunderbolt 3 ports |
+| Xcode | 26.4 or later. On an Intel Mac get 26.6 from [Apple's downloads](https://developer.apple.com/download/all/?q=xcode), because Xcode 27 only runs on Apple chips. Open it once so it installs its extra parts |
 | Node.js | 22.18 or later (24 recommended) |
 | CocoaPods | 1.16.2 or later: `brew install cocoapods` |
 | iPhone | iOS 16.4 or later; iOS 17 or later for widget buttons. The simulator is fine for a first look |
@@ -24,7 +25,7 @@ npm ci
 npx expo prebuild -p ios
 open ios/myPal.xcworkspace
 ```
-Open the `.xcworkspace` file, not `.xcodeproj`.
+The last three lines make the Xcode project, which isn't in Git. Cloning in Xcode alone gives you nothing it can open. Always open the `.xcworkspace` file, not `.xcodeproj`.
 
 In Xcode:
 1. Select **myPal** in the left sidebar, then the **myPal** target, then **Signing & Capabilities**.
@@ -108,6 +109,7 @@ It needs the 584 MB model and a lot of memory, and Google calls its Swift versio
 
 | Message | What to do |
 |---|---|
+| The file can't be opened, or there is no `ios` folder | The Xcode project hasn't been made yet. Run the commands in section 2 in Terminal |
 | "Signing for … requires a development team" | Choose your Team on that target, or check the ID in `.env.local` |
 | The share screen says "Could not save", or the widget stays on "Open myPal once" | The App Group is missing from one of the three targets. See section 2 |
 | "Unable to open base configuration", or missing Pods files | Run `npx expo prebuild -p ios` again |
