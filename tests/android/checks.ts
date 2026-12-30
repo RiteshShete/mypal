@@ -8,16 +8,29 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const APP = 'com.riteshshete.mypal';
 const { OLD_APK, NEW_APK, MODEL, PICTURES } = process.env as Record<string, string>;
 mkdirSync(PICTURES, { recursive: true });
 
-const adb = (...args: string[]) => execFileSync('adb', args, { maxBuffer: 1e8, timeout: 120_000 });
+/** Tries again when the emulator drops the connection, which it does most around a restart. */
+function adb(...args: string[]): Buffer {
+  for (let tries = 1; ; tries++) {
+    try {
+      return execFileSync('adb', args, { maxBuffer: 1e8, timeout: 120_000 });
+    } catch (e) {
+      const { status, stderr } = e as { status: number | null; stderr: Buffer };
+      if (tries === 5 || !(status === 255 || /closed|offline|no devices/.test(String(stderr)))) throw e;
+      execFileSync('sleep', ['3']);
+    }
+  }
+}
 const shell = (command: string) => adb('shell', command).toString();
 const picture = (name: string) => writeFileSync(`${PICTURES}/${name}.png`, adb('exec-out', 'screencap -p'));
+
+afterEach(() => assert.doesNotMatch(adb('logcat', '-d', '-b', 'events', 'am_crash:I', 'am_anr:I', '*:S').toString(), /mypal/, 'myPal crashed or froze'));
 
 test('update from 1.0.0 keeps the tasks, the reminders and the placed widget', async () => {
   adb('install', '-g', OLD_APK); // -g allows notifications
@@ -73,7 +86,7 @@ test('restart of the phone: a reminder and the widget come back', async () => {
   await addWidget();
   await remind();
   // Android itself, without the emulator's hardware, which didn't come back from "adb reboot". It loses every alarm and app just the same.
-  await root();
+  root();
   adb('shell', 'stop; setprop sys.boot_completed 0; start; until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done');
   await reminderComes();
   shell('wm dismiss-keyguard');
@@ -84,7 +97,7 @@ test('restart of the phone: a reminder and the widget come back', async () => {
 
 test('ai: the engine on the phone answers', async () => {
   adb('install', '-g', NEW_APK);
-  await root();
+  root();
   const files = `/data/data/${APP}/files`, model = `${files}/models/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm`;
   shell(`mkdir -p ${files}/models`);
   adb('push', MODEL, model); // a small free one, because Gemma's licence rules out a public copy
@@ -165,17 +178,9 @@ async function closeApp() {
   }
 }
 
-/** Only an emulator allows this. The connection starts again for it, and is sometimes closed just then. */
-async function root() {
-  for (let tries = 1; ; tries++) {
-    try {
-      adb('root');
-      break;
-    } catch (e) {
-      if (tries === 5) throw e;
-      await sleep(3000);
-    }
-  }
+/** Only an emulator allows this. */
+function root() {
+  adb('root');
   adb('wait-for-device');
 }
 
