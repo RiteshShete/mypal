@@ -98,7 +98,7 @@ test('ai: the engine on the phone answers', async () => {
 // ---- steps
 
 async function addOldTask(title: string, due: string, reminder: boolean) {
-  shell(`am start -W -n ${APP}/com.example.myapplication.MainActivity --es open addtask`);
+  await open(`-n ${APP}/com.example.myapplication.MainActivity --es open addtask`, /^Task$/);
   await tap(/^Task$/);
   shell(`input text '${title.replaceAll(' ', '%s')}'`);
   if (shell('dumpsys input_method').includes('mInputShown=true')) shell('input keyevent BACK'); // the keyboard covers the rest
@@ -127,9 +127,12 @@ async function addWidget() {
   home();
 }
 
-async function openChecks() {
-  shell(`am start -W -a android.intent.action.VIEW -d mypal://checks ${APP}`);
-  await find(/^Remind me in 1 minute$/, 60);
+const openChecks = () => open(`-a android.intent.action.VIEW -d mypal://checks ${APP}`, /^Remind me in 1 minute$/);
+
+/** Looks for the screen itself, because "am start -W" sometimes waits for ever. */
+async function open(intent: string, screen: RegExp) {
+  shell(`am start ${intent}`);
+  await find(screen, 60);
 }
 
 async function remind() {
@@ -204,5 +207,6 @@ async function tap(what: RegExp) {
 
 function fail(why: string): never {
   picture('failed');
-  assert.fail(`${why}\n---- crashes\n${adb('logcat', '-d', '-b', 'crash').toString().slice(0, 8000)}`);
+  const log = adb('logcat', '-d', '-b', 'all', 'AndroidRuntime:E', 'DEBUG:F', 'ActivityManager:E', '*:S').toString();
+  assert.fail(`${why}\n---- crashes and freezes\n${log.slice(0, 8000)}`);
 }
