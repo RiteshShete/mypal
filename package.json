@@ -9,7 +9,8 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
-    "ios": "expo run:ios",
+    "ios": "expo run:ios --configuration Release --no-bundler",
+    "postinstall": "node scripts/older-xcode.mjs",
     "check": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\""
   },

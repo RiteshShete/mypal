@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.APP }}
-          key: iphone-app-${{ runner.arch }}-${{ hashFiles('app.json', 'app.config.js', 'package-lock.json', 'index.ts', 'assets/**', 'src/**', 'modules/*/ios/**', 'modules/*/expo-module.config.json') }}
+          key: iphone-app-${{ runner.arch }}-${{ hashFiles('app.json', 'app.config.js', 'package.json', 'package-lock.json', 'scripts/**', 'index.ts', 'assets/**', 'src/**', 'modules/*/ios/**', 'modules/*/expo-module.config.json') }}
       - uses: actions/setup-node@v7
         if: steps.app.outputs.cache-hit != 'true'
         with: { node-version: 24, cache: npm }
