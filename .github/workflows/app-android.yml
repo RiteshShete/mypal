@@ -71,11 +71,12 @@ jobs:
       - name: Start an emulator
         run: |
           sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP" # otherwise avdmanager and the emulator use different folders
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"; image='system-images;android-36;google_apis;x86_64'
           (yes || true) | "$tools/sdkmanager" --install emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; settings put global hide_error_dialogs 1' || { tail -30 emulator.log; exit 1; }
+          sleep 5; kill -0 $! && timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; settings put global hide_error_dialogs 1' || { tail -30 emulator.log; exit 1; }
       - name: Update 1.0.0, then use reminders and the widget with the app closed
         run: node --test tests/android/checks.ts
         env: { OLD_APK: old.apk, NEW_APK: app-release.apk, PICTURES: shots }
