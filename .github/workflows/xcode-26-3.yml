@@ -1,0 +1,33 @@
+# A trial, to be deleted once docs/IPHONE_BUILD.md has the answer: can an Intel Mac that stops at macOS 15 build the app?
+name: Older Xcode
+
+on:
+  push:
+    branches: [react-native]
+    paths: ['.github/workflows/xcode-26-3.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Xcode 26.3, Expo's ready-made parts ${{ matrix.ready_made && 'on' || 'off' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { ready_made: [1, 0] }
+    env:
+      EXPO_NO_TELEMETRY: 1
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      EXPO_USE_PRECOMPILED_MODULES: ${{ matrix.ready_made }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild -p ios
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 CODE_SIGN_IDENTITY=- build > build.log 2>&1 || { grep -E -A6 'error:' build.log | head -150; tail -30 build.log; exit 1; }
