@@ -14,9 +14,11 @@ struct Planned: Codable {
   static var all: [Planned] { Shared.read(file) }
 
   /// iPhone knows buttons only as part of a named category, so reminders with the same buttons share one.
+  /// The placeholder is all that a locked iPhone shows while it hides what a notification says. Whether it does is iPhone's own setting.
   private var category: UNNotificationCategory {
     UNNotificationCategory(identifier: buttons.map { $0.id + ":" + $0.title }.joined(separator: "|"),
-                           actions: buttons.map { UNNotificationAction(identifier: $0.id, title: $0.title) }, intentIdentifiers: [])
+                           actions: buttons.map { UNNotificationAction(identifier: $0.id, title: $0.title) }, intentIdentifiers: [],
+                           hiddenPreviewsBodyPlaceholder: "Task reminder")
   }
 
   init?(_ notification: UNNotification) {

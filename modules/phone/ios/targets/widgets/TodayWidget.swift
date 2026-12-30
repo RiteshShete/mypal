@@ -4,10 +4,13 @@ import WidgetKit
 
 @main
 struct PalWidgets: WidgetBundle {
-  var body: some Widget { TodayWidget() }
+  var body: some Widget {
+    TodayWidget()
+    LockScreenWidget()
+  }
 }
 
-// shortcut: only the medium Today widget, the other sizes and the three other widgets come with step 9 of the build plan
+// shortcut: only the medium size on the Home Screen, the others and the three other widgets come with step 9 of the build plan
 struct TodayWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "Today", provider: TodayProvider()) { TodayView(entry: $0) }
@@ -21,6 +24,8 @@ struct TodayWidget: Widget {
 struct TodayEntry: TimelineEntry {
   let date: Date
   let moment: Moment?
+  /// What stands where the tasks would be.
+  var nothing: String { moment.map { $0.totalCount == 0 ? "Nothing due today" : "All done for today" } ?? "Open myPal once to fill this widget" }
 }
 
 struct TodayProvider: TimelineProvider {
@@ -74,7 +79,7 @@ struct TodayView: View {
       .padding(12)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .widgetURL(URL(string: "mypal://plan"))
-      .modifier(CardBackground())
+      .modifier(CardBackground(color: Color("surface")))
   }
 
   @ViewBuilder private var content: some View {
@@ -89,7 +94,7 @@ struct TodayView: View {
         }
         .frame(width: 100, alignment: .leading)
         VStack(alignment: .leading, spacing: 0) {
-          if rows.isEmpty { Text(moment.totalCount == 0 ? "Nothing due today" : "All done for today").foregroundStyle(Color("textSecondary")).padding(.vertical, 12) }
+          if rows.isEmpty { Text(entry.nothing).foregroundStyle(Color("textSecondary")).padding(.vertical, 12) }
           ForEach(rows) { TaskRow(task: $0) }
         }
         .font(.subheadline)
@@ -98,7 +103,7 @@ struct TodayView: View {
         .background(Color("inset").opacity(mode.faint), in: RoundedRectangle(cornerRadius: 14))
       }
     } else {
-      Text("Open myPal once to fill this widget").foregroundStyle(Color("textSecondary"))
+      Text(entry.nothing).foregroundStyle(Color("textSecondary"))
     }
   }
 }
@@ -155,8 +160,10 @@ private extension WidgetRenderingMode {
   var faint: Double { self == .fullColor ? 1 : 0.2 }
 }
 
-private struct CardBackground: ViewModifier {
+struct CardBackground: ViewModifier {
+  let color: Color
+
   func body(content: Content) -> some View {
-    if #available(iOS 17, *) { content.containerBackground(Color("surface"), for: .widget) } else { content.background(Color("surface")) }
+    if #available(iOS 17, *) { content.containerBackground(color, for: .widget) } else { content.background(color) }
   }
 }
