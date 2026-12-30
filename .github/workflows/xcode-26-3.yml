@@ -1,10 +1,7 @@
 # A trial, to be deleted once docs/IPHONE_BUILD.md has the answer: can an Intel Mac that stops at macOS 15 build the app?
 name: Older Xcode
 
-on:
-  push:
-    branches: [react-native]
-    paths: ['.github/workflows/xcode-26-3.yml']
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -26,8 +23,23 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - name: Use Expo's own helper for this Swift version in the one place that misses it
+        run: |
+          python3 - <<'PY'
+          p = 'node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift'
+          s = open(p).read()
+          for a, b in [
+              ('nonisolated(unsafe) let slot = buffer.baseAddress!\n    expo.emplaceUndefined(slot)', 'let slot = UncheckedSendable(buffer.baseAddress!)\n    expo.emplaceUndefined(slot.value)'),
+              ('      expo.destroyValues(slot, 1)\n    }\n    // The runtime', '      expo.destroyValues(slot.value, 1)\n    }\n    // The runtime'),
+              ('try encode(JavaScriptValue.Slot(slot), runtime)', 'try encode(JavaScriptValue.Slot(slot.value), runtime)'),
+              ('    body(slot.pointee)', '    body(slot.value.pointee)'),
+          ]:
+              assert s.count(a) == 1, (s.count(a), a)
+              s = s.replace(a, b)
+          open(p, 'w').write(s)
+          PY
       - run: npx expo prebuild -p ios
       - name: Build
         run: |
           xcodebuild -version
-          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 CODE_SIGN_IDENTITY=- build > build.log 2>&1 || { grep -E -A6 'error:' build.log | head -150; tail -30 build.log; exit 1; }
+          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 CODE_SIGN_IDENTITY=- -IDEBuildingContinueBuildingAfterErrors=YES build > build.log 2>&1 || { grep -E -A6 'error:' build.log | head -150; tail -30 build.log; exit 1; }
