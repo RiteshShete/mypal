@@ -28,7 +28,7 @@
       ]
     },
     "plugins": [
-      ["expo-build-properties", { "android": { "targetSdkVersion": 37 } }],
+      ["expo-build-properties", { "android": { "targetSdkVersion": 37, "enableMinifyInReleaseBuilds": false } }],
       [
         "expo-font",
         {

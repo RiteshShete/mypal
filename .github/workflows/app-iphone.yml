@@ -32,12 +32,6 @@ jobs:
           check targets/_shared/*.swift Notifications.swift
           check -application-extension targets/_shared/*.swift targets/share/*.swift
           check -application-extension targets/_shared/*.swift targets/widgets/*.swift
-      # its first start takes minutes, so it does that while the app is built
-      - name: Start a simulator
-        run: |
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$phone"
-          echo "PHONE=$phone" >> "$GITHUB_ENV"
       - name: Build the robot that uses the app
         run: |
           ruby tests/iphone/project.rb checks
@@ -63,9 +57,15 @@ jobs:
       - uses: actions/cache/save@v6
         if: steps.app.outputs.cache-hit != 'true'
         with: { path: "${{ env.APP }}", key: "${{ steps.app.outputs.cache-primary-key }}" }
+      # not earlier: a running simulator makes everything else on this machine take two to four times as long
+      - name: Start a simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
       - name: Open it and take screenshots
         run: |
-          xcrun simctl bootstatus "$PHONE" -b
           xcrun simctl install "$PHONE" "$APP"
           mkdir shots
           xcrun simctl launch "$PHONE" com.riteshshete.mypal && sleep 15
@@ -81,4 +81,9 @@ jobs:
           grep -E "Test Case.*passed" shots/checks.log
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: iphone-screenshots, path: shots, if-no-files-found: ignore }
+        with:
+          name: iphone-screenshots
+          path: |
+            shots
+            build.log
+          if-no-files-found: ignore

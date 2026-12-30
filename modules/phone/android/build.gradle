@@ -20,7 +20,7 @@ android {
 dependencies {
   implementation 'androidx.core:core-ktx:1.17.0'
   implementation 'androidx.glance:glance-appwidget:1.2.0'
-  implementation 'androidx.work:work-runtime-ktx:2.10.5' // Glance asks for an older one, whose classes a release build then finds twice
+  implementation 'androidx.work:work-runtime-ktx:2.12.0' // for Glance, which asks for an older one; this is the Kotlin app's, whose data stays on the phone
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'org.json:json:20250517' // Android's own does nothing in tests on a computer
 }
