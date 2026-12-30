@@ -24,7 +24,7 @@ final class Checks: XCTestCase {
     XCTAssertNotEqual(myPal.state, .runningForeground, "a button must not open myPal")
 
     openChecks()
-    find(myPal, "label MATCHES 'Check [0-9]+: done'")
+    find(myPal, "label MATCHES 'Check [0-9]+: done.*'")
     picture("4-task-done")
   }
 
@@ -57,7 +57,8 @@ final class Checks: XCTestCase {
     find(myPal, "label BEGINSWITH 'Close myPal now'")
     myPal.terminate()
     XCUIDevice.shared.press(.home)
-    let task = find(phone, "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
+    // not the one from the first test, which stays in the list for two minutes after it is done
+    let task = find(phone, "label BEGINSWITH 'Check ' AND NOT label ENDSWITH ', done' AND elementType == \(XCUIElement.ElementType.button.rawValue)")
     picture("10-widget-task")
     XCUIDevice.shared.appearance = .dark
     sleep(2)
