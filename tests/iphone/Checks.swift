@@ -21,7 +21,6 @@ final class Checks: XCTestCase {
 
     press("Snooze 1 min", picture: "2-reminder")
     press("Complete", picture: "3-reminder-after-snooze")
-    XCTAssertNotEqual(myPal.state, .runningForeground, "a button must not open myPal")
 
     openChecks()
     find(myPal, "label MATCHES 'Check [0-9]+: done.*'")
@@ -33,10 +32,9 @@ final class Checks: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     safari.open(URL(string: "https://example.com")!)
     find(safari, "label CONTAINS 'Example Domain'", timeout: 60)
-    sleep(3) // its bar is still sliding in, and a tap would miss
     picture("5-safari")
     let share = safari.buttons["Share"].firstMatch
-    if !share.waitForExistence(timeout: 5) { find(safari, "label IN {'More', 'Page Menu', 'More Menu'}").tap() }
+    if !share.waitForExistence(timeout: 5) { find(safari, "label IN {'More', 'Page Menu', 'More Menu'}").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } // a plain tap misses it in a fresh Safari
     find(safari, "label == 'Share'").tap()
     let target = find(safari, "label == 'myPal'", timeout: 30)
     picture("6-share-menu")
@@ -72,8 +70,20 @@ final class Checks: XCTestCase {
     picture("12-ticked-task-done")
   }
 
+  /// On a locked phone the reminder lights up the screen, and Complete works there without unlocking.
+  func test4ReminderOnLockScreen() {
+    remind()
+    myPal.terminate()
+    lock()
+    press("Complete", picture: "14-lock-screen")
+    XCUIDevice.shared.press(.home) // unlocks
+
+    openChecks()
+    find(myPal, "label MATCHES 'Check [0-9]+: done.*'")
+  }
+
   /// A tinted Home Screen turns every colour of a widget white, which must not hide the tasks.
-  func test4WidgetOnTintedHomeScreen() {
+  func test5WidgetOnTintedHomeScreen() {
     remind()
     editHome("Customize")
     find(phone, "label == 'Tinted'").tap()
@@ -83,7 +93,48 @@ final class Checks: XCTestCase {
     picture("13-widget-tinted")
   }
 
+  /// The small widgets around the clock show today's progress and the next task.
+  func test6WidgetsOnLockScreen() {
+    remind()
+    lock()
+    sleep(3)
+    XCUIDevice.shared.press(.home) // lights up the screen
+    sleep(2)
+    phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2)
+    tapInEditor("label == 'Customize'", picture: "15a-lock-screen-customize")
+    tapInEditor("label BEGINSWITH 'Lock Screen'", picture: "15b-lock-screen-editor", optional: true)
+    tapInEditor("label CONTAINS[c] 'add widget'", picture: "15c-lock-screen-widgets")
+    tapInEditor("label == 'myPal'", picture: "15d-lock-screen-mypal")
+    tapInEditor("label CONTAINS 'Today' AND elementType != \(XCUIElement.ElementType.staticText.rawValue)", picture: "15e-lock-screen-added")
+    tapInEditor("label == 'Close'", picture: "15f-lock-screen-closed", optional: true)
+    tapInEditor("label == 'Done'", picture: "15g-lock-screen-done")
+    find(phone, "label CONTAINS 'tasks done'")
+    picture("15-widgets-on-lock-screen")
+  }
+
   // MARK: - Steps
+
+  /// XCTest can do this, but doesn't offer it officially.
+  private func lock() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+
+  /// iPhone's editor for the Lock Screen is a program of its own, and shows some buttons itself and leaves others to the phone.
+  private func tapInEditor(_ what: String, picture name: String, optional: Bool = false) {
+    let editor = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
+    for _ in 1...(optional ? 4 : 15) {
+      for app in [phone, editor] where app.state != .notRunning {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: what)).firstMatch
+        if element.exists {
+          element.tap()
+          sleep(2)
+          return picture(name)
+        }
+      }
+      sleep(1)
+    }
+    if optional { return }
+    picture("failed-" + name)
+    XCTFail("not found: \(what)\n\(phone.debugDescription)\n\(editor.debugDescription)")
+  }
 
   private func openChecks() {
     myPal.open(URL(string: "mypal://checks")!)
@@ -106,7 +157,9 @@ final class Checks: XCTestCase {
     picture(name)
     banner.press(forDuration: 1.5)
     find(phone, "label == '\(button)'").tap()
+    sleep(5) // until it has faded out, or the next one to be found is still this one
     picture(name + "-pressed")
+    XCTAssertNotEqual(myPal.state, .runningForeground, "a button must not open myPal")
   }
 
   /// Holds an empty place on the Home Screen, then picks from its Edit menu.
