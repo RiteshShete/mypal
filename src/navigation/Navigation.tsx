@@ -3,6 +3,7 @@ import { DarkTheme, DefaultTheme, NavigationContainer, useIsFocused, type Linkin
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { AssistantScreen } from '../screens/AssistantScreen.tsx';
+import { ChecksScreen } from '../screens/ChecksScreen.tsx';
 import { EmptyTab } from '../screens/EmptyTab.tsx';
 import { radius } from '../theme/tokens.ts';
 import { useColors } from '../theme/useColors.ts';
@@ -10,7 +11,7 @@ import { TabBar } from './TabBar.tsx';
 import { tabNames, type TabName } from './tabs.ts';
 
 type TabParams = Record<TabName, undefined>;
-type RootParams = { Tabs: NavigatorScreenParams<TabParams> | undefined; Assistant: undefined };
+type RootParams = { Tabs: NavigatorScreenParams<TabParams> | undefined; Assistant: undefined; Checks: undefined };
 
 const Tab = createBottomTabNavigator<TabParams>();
 const Stack = createNativeStackNavigator<RootParams>();
@@ -18,7 +19,7 @@ const Stack = createNativeStackNavigator<RootParams>();
 /** Every place has a link (mypal://plan), so notifications, widgets and the assistant can open it exactly. */
 const linking: LinkingOptions<RootParams> = {
   prefixes: ['mypal://'],
-  config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Today: 'today', Plan: 'plan', Library: 'library', You: 'you' } }, Assistant: 'assistant' } },
+  config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Today: 'today', Plan: 'plan', Library: 'library', You: 'you' } }, Assistant: 'assistant', Checks: 'checks' } },
 };
 
 /** Back goes to Today first, then closes the app. Tabs stay alive, so nothing typed or scrolled is lost. */
@@ -42,6 +43,7 @@ export function Navigation() {
     <NavigationContainer theme={theme} linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={Tabs} />
+        <Stack.Screen name="Checks" component={ChecksScreen} options={{ headerShown: true }} />
         <Stack.Screen name="Assistant" component={AssistantScreen} options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true, sheetCornerRadius: radius.xl, contentStyle: { backgroundColor: c.surface } }} />
       </Stack.Navigator>
     </NavigationContainer>

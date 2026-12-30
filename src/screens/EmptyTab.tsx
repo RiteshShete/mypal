@@ -1,6 +1,7 @@
 import { useRoute } from '@react-navigation/native';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '../components/Button.tsx';
 import { Text } from '../components/Text.tsx';
 import { tabs, type TabName } from '../navigation/tabs.ts';
 import { iconSize, spacing } from '../theme/tokens.ts';
@@ -18,6 +19,7 @@ export function EmptyTab() {
       <View style={styles.middle}>
         <Icon size={iconSize.feature} color={c.textTertiary} />
         <Text color={c.textSecondary} style={styles.centred}>{empty}</Text>
+        {name === 'You' && <Button title="Checks" onPress={() => { void Linking.openURL('mypal://checks'); }} />}
       </View>
     </View>
   );

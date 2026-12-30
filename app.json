@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "com.riteshshete.mypal",
       "buildNumber": "1",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "entitlements": { "com.apple.security.application-groups": ["group.com.riteshshete.mypal"] }
     },
     "android": {
       "package": "com.riteshshete.mypal",
@@ -49,7 +50,8 @@
           "backgroundColor": "#F2F2F2",
           "dark": { "image": "./assets/splash-dark.png", "backgroundColor": "#121212" }
         }
-      ]
+      ],
+      ["@bacons/apple-targets", { "root": "./modules/phone/ios/targets" }]
     ]
   }
 }

@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["PhoneModule"], "appDelegateSubscribers": ["PhoneAppDelegate"] },
+  "android": { "modules": ["com.example.myapplication.phone.PhoneModule"] }
+}

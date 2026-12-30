@@ -3,6 +3,7 @@ name: App
 on:
   push:
     branches: [main, react-native]
+    paths-ignore: ['**/*.md']
   pull_request:
 
 permissions:
@@ -41,30 +42,65 @@ jobs:
   iphone:
     name: iPhone
     runs-on: macos-26-intel # the Apple-chip runners often have no free machine for 15 minutes, and the job is then dropped
-    timeout-minutes: 90 # took 43 minutes with almost no features
+    timeout-minutes: 90
+    env: { APP: build/Build/Products/Release-iphonesimulator/myPal.app }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npx expo prebuild -p ios
-      # for the simulator, so no Apple account is needed; Release packs the TypeScript into the app
-      - name: Build
+      # finds in two minutes what the build would only find after twenty
+      - name: Check the Swift code
         run: |
-          set -o pipefail
-          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build | grep -E 'error:|warning: .*mypal|\*\* BUILD' || { echo "The build failed"; exit 1; }
-      - name: Open it and take screenshots
+          check() { xcrun -sdk iphonesimulator swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios16.4-simulator" "$@"; }
+          cd modules/phone/ios
+          check targets/_shared/*.swift Notifications.swift
+          check -application-extension targets/_shared/*.swift targets/share/*.swift
+          check -application-extension targets/_shared/*.swift targets/widgets/*.swift
+      # its first start takes minutes, so it does that while the app is built
+      - name: Start a simulator
         run: |
           phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$phone" && xcrun simctl bootstatus "$phone" -b
-          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/myPal.app
+          xcrun simctl boot "$phone"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+      - name: Build the robot that uses the app
+        run: |
+          ruby tests/iphone/project.rb checks
+          xcodebuild build-for-testing -quiet -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build
+      # when nothing in the app changed, the one from an earlier run is tested again
+      - id: app
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.APP }}
+          key: iphone-app-${{ hashFiles('app.json', 'app.config.js', 'package-lock.json', 'index.ts', 'assets/**', 'src/**', 'modules/*/ios/**', 'modules/*/expo-module.config.json') }}
+      - uses: actions/setup-node@v7
+        if: steps.app.outputs.cache-hit != 'true'
+        with: { node-version: 24, cache: npm }
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: npm ci
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: npx expo prebuild -p ios
+      # Release packs the TypeScript into the app. "-" signs it for the simulator without an Apple account, which the App Group needs
+      - name: Build
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          xcodebuild -workspace ios/myPal.xcworkspace -scheme myPal -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGN_IDENTITY=- build > build.log 2>&1 || { grep -E -A6 'error:' build.log | head -150; tail -30 build.log; exit 1; }
+      - uses: actions/cache/save@v6
+        if: steps.app.outputs.cache-hit != 'true'
+        with: { path: "${{ env.APP }}", key: "${{ steps.app.outputs.cache-primary-key }}" }
+      - name: Open it and take screenshots
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" "$APP"
           mkdir shots
-          xcrun simctl launch "$phone" com.riteshshete.mypal && sleep 15
-          xcrun simctl io "$phone" screenshot shots/today-light.png
-          xcrun simctl ui "$phone" appearance dark && sleep 3
-          xcrun simctl io "$phone" screenshot shots/today-dark.png
+          xcrun simctl launch "$PHONE" com.riteshshete.mypal && sleep 15
+          xcrun simctl io "$PHONE" screenshot shots/today-light.png
+          xcrun simctl ui "$PHONE" appearance dark && sleep 3
+          xcrun simctl io "$PHONE" screenshot shots/today-dark.png
+          xcrun simctl ui "$PHONE" appearance light
           # still running after all that? launchctl lists it only while it is alive
-          xcrun simctl spawn "$phone" launchctl list | grep com.riteshshete.mypal
+          xcrun simctl spawn "$PHONE" launchctl list | grep com.riteshshete.mypal
+      - name: Use reminders, sharing and the widget with the app closed
+        run: |
+          TEST_RUNNER_PICTURES="$PWD/shots" xcodebuild test-without-building -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build > shots/checks.log 2>&1 || { grep -E "error:|Test Case.*(passed|failed)" shots/checks.log | cut -c1-400; exit 1; }
+          grep -E "Test Case.*passed" shots/checks.log
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: iphone-screenshots, path: shots, if-no-files-found: ignore }
