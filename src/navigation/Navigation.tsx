@@ -1,7 +1,8 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer, useIsFocused, type LinkingOptions, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { phone } from '../phone.ts';
 import { AssistantScreen } from '../screens/AssistantScreen.tsx';
 import { ChecksScreen } from '../screens/ChecksScreen.tsx';
 import { EmptyTab } from '../screens/EmptyTab.tsx';
@@ -19,6 +20,7 @@ const Stack = createNativeStackNavigator<RootParams>();
 /** Every place has a link (mypal://plan), so notifications, widgets and the assistant can open it exactly. */
 const linking: LinkingOptions<RootParams> = {
   prefixes: ['mypal://'],
+  ...(Platform.OS === 'ios' && { getInitialURL: () => phone.link() }),
   config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Today: 'today', Plan: 'plan', Library: 'library', You: 'you' } }, Assistant: 'assistant', Checks: 'checks' } },
 };
 

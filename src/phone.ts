@@ -9,6 +9,8 @@ declare class PalPhone extends NativeModule<{ tap: () => void }> {
   readonly sharedFolder: string;
   /** Only on iPhone. */
   askPermission(): Promise<boolean>;
+  /** Only on iPhone: the last link that opened myPal, also if it came before myPal was listening. */
+  link(): string | null;
   plan(reminders: string): Promise<void>;
   showToday(moments: string): Promise<void>;
 }
