@@ -85,6 +85,7 @@ jobs:
         run: |
           TEST_RUNNER_PICTURES="$PWD/shots" xcodebuild test-without-building -project checks/Checks.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath checks/build -retry-tests-on-failure -test-iterations 2 > shots/checks.log 2>&1 || failed=1
           grep -E "error:|Test Case.*(passed|failed)" shots/checks.log | cut -c1-400
+          xcrun simctl spawn "$PHONE" log show --last 40m --style compact --predicate 'process == "myPal" AND (subsystem BEGINSWITH "com.facebook" OR eventMessage CONTAINS "mypal://" OR eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS "[myPal]")' > shots/mypal.log || true
           exit ${failed:-0}
       - uses: actions/upload-artifact@v7
         if: always()

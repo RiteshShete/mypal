@@ -6,11 +6,22 @@ final class Checks: XCTestCase {
   let myPal = XCUIApplication(bundleIdentifier: "com.riteshshete.mypal")
   let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   let taskInWidget = "label BEGINSWITH 'Check ' AND elementType == \(XCUIElement.ElementType.button.rawValue)"
-  var banner: XCUIElement { phone.descendants(matching: .any)["NotificationShortLookView"].firstMatch }
+  /// Only myPal's own: iPhone also sends some, such as "Ready for Apple Intelligence".
+  var banner: XCUIElement {
+    phone.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'NotificationShortLookView' AND (label CONTAINS[c] 'mypal' OR label CONTAINS 'Check ')")).firstMatch
+  }
 
   override func setUp() {
     continueAfterFailure = false
     myPal.terminate() // the robot can't use a copy that it didn't open itself
+  }
+
+  /// The other tests open myPal with a link. This one follows a link while it is open.
+  func test0LinkWhileOpen() {
+    myPal.launch()
+    find(myPal, "label == 'You'", timeout: 60).tap()
+    find(myPal, "label == 'Checks'").tap()
+    find(myPal, "label == 'Remind me in 1 minute'")
   }
 
   /// A reminder comes while myPal is closed. Snooze brings it back, Complete finishes the task, and myPal knows when it opens.
@@ -34,8 +45,9 @@ final class Checks: XCTestCase {
     find(safari, "label CONTAINS 'Example Domain'", timeout: 60)
     picture("5-safari")
     let share = safari.buttons["Share"].firstMatch
-    if !share.waitForExistence(timeout: 5) { find(safari, "label IN {'More', 'Page Menu', 'More Menu'}").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } // a plain tap misses it in a fresh Safari
-    find(safari, "label == 'Share'").tap()
+    // a fresh Safari ignores the first tap on its menu
+    for _ in 1...3 where !share.waitForExistence(timeout: 5) { find(safari, "label IN {'More', 'Page Menu', 'More Menu'}").tap() }
+    share.tap()
     let target = find(safari, "label == 'myPal'", timeout: 30)
     picture("6-share-menu")
     target.tap()
@@ -76,14 +88,52 @@ final class Checks: XCTestCase {
     myPal.terminate()
     lock()
     press("Complete", picture: "14-lock-screen")
-    XCUIDevice.shared.press(.home) // unlocks
+    unlock()
 
     openChecks()
     find(myPal, "label MATCHES 'Check [0-9]+: done.*'")
   }
 
-  /// A tinted Home Screen turns every colour of a widget white, which must not hide the tasks.
-  func test5WidgetOnTintedHomeScreen() {
+  /// The small widgets around the clock show today's progress and the next task.
+  func test5WidgetsOnLockScreen() {
+    remind()
+    lock()
+    XCTAssert(banner.waitForExistence(timeout: 100), "no reminder came") // later it could cover a button
+    sleep(20) // until the screen is dark again
+    pressSideButton() // lights it up without unlocking
+    sleep(2)
+    phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 2)
+    sleep(2)
+    picture("15-held")
+    tapInEditor("label == 'Customize'", picture: "15a-customize")
+    tapInEditor("label BEGINSWITH 'Lock Screen'", picture: "15b-editor", optional: true)
+    tapInEditor("label CONTAINS[c] 'add widget'", picture: "15c-gallery")
+    tapInEditor("label == 'myPal'", picture: "15d-mypal")
+    tapInEditor("label CONTAINS 'Today' AND elementType != \(XCUIElement.ElementType.staticText.rawValue)", picture: "15e-added")
+    tapInEditor("label == 'Close'", picture: "15f-closed", optional: true)
+    tapInEditor("label == 'Done'", picture: "15g-done")
+    find(phone, "label CONTAINS 'tasks done'")
+    picture("15-widgets-on-lock-screen")
+  }
+
+  /// If iPhone hides what notifications say, a locked phone names only the kind of reminder.
+  func test6WordsHiddenOnLockScreen() {
+    let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+    settings.launch()
+    for row in ["Notifications", "Show Previews", "Never"] {
+      if !settings.staticTexts[row].firstMatch.waitForExistence(timeout: 5) { settings.swipeUp() }
+      find(settings, "label == '\(row)'").tap()
+    }
+    remind()
+    myPal.terminate()
+    lock()
+    XCTAssert(banner.waitForExistence(timeout: 100), "no reminder came")
+    picture("16-lock-screen-hidden")
+    XCTAssert(banner.label.contains("Task reminder"), banner.label)
+  }
+
+  /// A tinted Home Screen turns every colour of a widget white, which must not hide the tasks. The last test, because its reminder is still to come.
+  func test7WidgetOnTintedHomeScreen() {
     remind()
     editHome("Customize")
     find(phone, "label == 'Tinted'").tap()
@@ -93,29 +143,23 @@ final class Checks: XCTestCase {
     picture("13-widget-tinted")
   }
 
-  /// The small widgets around the clock show today's progress and the next task.
-  func test6WidgetsOnLockScreen() {
-    remind()
-    lock()
-    sleep(3)
-    XCUIDevice.shared.press(.home) // lights up the screen
-    sleep(2)
-    phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2)
-    tapInEditor("label == 'Customize'", picture: "15a-lock-screen-customize")
-    tapInEditor("label BEGINSWITH 'Lock Screen'", picture: "15b-lock-screen-editor", optional: true)
-    tapInEditor("label CONTAINS[c] 'add widget'", picture: "15c-lock-screen-widgets")
-    tapInEditor("label == 'myPal'", picture: "15d-lock-screen-mypal")
-    tapInEditor("label CONTAINS 'Today' AND elementType != \(XCUIElement.ElementType.staticText.rawValue)", picture: "15e-lock-screen-added")
-    tapInEditor("label == 'Close'", picture: "15f-lock-screen-closed", optional: true)
-    tapInEditor("label == 'Done'", picture: "15g-lock-screen-done")
-    find(phone, "label CONTAINS 'tasks done'")
-    picture("15-widgets-on-lock-screen")
-  }
-
   // MARK: - Steps
 
   /// XCTest can do this, but doesn't offer it officially.
-  private func lock() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+  private func pressSideButton() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+
+  private func lock() {
+    pressSideButton()
+    addTeardownBlock { self.unlock() } // nothing opens on a locked phone, so a failed test would take the later ones with it
+  }
+
+  /// Home wakes the phone, and the second press unlocks it.
+  private func unlock() {
+    for _ in 1...2 {
+      XCUIDevice.shared.press(.home)
+      sleep(2)
+    }
+  }
 
   /// iPhone's editor for the Lock Screen is a program of its own, and shows some buttons itself and leaves others to the phone.
   private func tapInEditor(_ what: String, picture name: String, optional: Bool = false) {
