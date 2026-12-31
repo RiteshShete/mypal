@@ -1,6 +1,6 @@
 # myPal in React Native: build plan
 
-Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: step 1 is built and works on the Android emulator and the iPhone simulator, and still needs its first build in Xcode. Step 2 works on the Android emulator. Its iPhone part is built, and the robot on GitHub is testing it
+Date: 27 Dec 2026 · Based on `main` at `b6e49a5` · Status: steps 1 and 2 are built and work on the Android emulator and the iPhone simulator. They still need their first run on your Mac and on a real iPhone
 
 **Goal:** rebuild myPal in React Native. The Android app is built and tested on this Windows PC. The same code goes to GitHub, and you build the iPhone app from it in Xcode on your Mac.
 
@@ -33,19 +33,17 @@ flowchart LR
 
 Full instructions are in [IPHONE_BUILD.md](IPHONE_BUILD.md). In short, on your Mac:
 ```
-git clone https://github.com/RiteshShete/mypal.git
+git clone -b react-native https://github.com/RiteshShete/mypal.git
 cd mypal
-git switch react-native
 npm ci
-npx expo prebuild -p ios
-open ios/*.xcworkspace
+npm run ios
 ```
-Then choose your Apple account under Signing, choose your iPhone, and press Run. After later pulls, run the last three commands again.
+That opens myPal in a simulator. For your own iPhone, open `ios/myPal.xcworkspace`, choose your Apple account under Signing, choose your iPhone, and press Run. After later pulls, run the last two commands again.
 
 | You need | Detail |
 |---|---|
-| Xcode | 26.4 or later with Expo SDK 58 |
-| Node.js | 22 or later |
+| Xcode | 26.3 or later. Expo SDK 58 asks for 26.4, which many Intel Macs can't have, so `scripts/older-xcode.mjs` corrects the one line of Expo's code that 26.3 refuses |
+| Node.js | 22.18 or later |
 | CocoaPods | Needed to install the iPhone libraries |
 | iPhone | iOS 16.4 or later; iOS 17 or later to test widget buttons |
 | Apple account | A free one is enough to test on your own iPhone, but the app expires after 7 days and must be installed again. TestFlight and the App Store need the paid Developer Program |
@@ -175,7 +173,7 @@ Android users will notice two small losses: the daily summary is written in adva
 | Step | What gets built | Done when |
 |---|---|---|
 | **1. Foundation** | Project, four empty tabs, theme, fonts, GitHub checks for both phones | It runs on the Android emulator, GitHub builds the iPhone version, and **you have opened it in Xcode** |
-| **2. Risk check** | Open a copy of a 1.0.0 database, one planned reminder with buttons, one widget with a tap, and the AI engine. Added on the way: an early version of sharing and the Today widget on iPhone | All four work on Android after the app is closed. The reminder, sharing and the widget also work on iPhone |
+| **2. Risk check** | Open a copy of a 1.0.0 database, one planned reminder with buttons, one widget with a tap, and the AI engine. Added on the way: an early version of sharing and the Today widget on iPhone, and reminders and widgets on the lock screen | All four work on Android after the app is closed. The reminder, sharing and the widget also work on iPhone |
 | **3. Rules and data** | Rules, queries, migrations, reminder planner | TypeScript gives the same answers as Kotlin on saved samples, and the 272 tests are carried over |
 | **4. Plan** | Tasks, Events, one event page, Reminders | Findings 8, 12 to 14, 17, 20 and 26 are fixed |
 | **5. Library** | Saved, search, Learning, Save a link, Trash, sharing on both phones | Findings 6, 7, 15, 28, 30 and 31 are fixed |
@@ -198,11 +196,19 @@ All on an emulator with Android 16, in the release build:
 - **Widget:** a tick works while myPal is closed, and the task is done when it opens.
 - **AI engine:** it answers a question. This was a small free model; Google's own hasn't been tried in the new app yet.
 
+- **Lock screen:** a phone locked with a PIN shows only "Task reminder", or the whole reminder if the user chose that in 1.0.0. Complete then works without unlocking.
+
+### Result of step 2 on iPhone
+All in a simulator of an iPhone 17 Pro, in the release build. Nothing has run on a real iPhone yet:
+- **Reminder:** Snooze and Complete work while myPal is closed and don't open it. The task is done when myPal opens.
+- **Sharing:** a page shared from Safari while myPal is closed is there when it opens.
+- **Widget:** it can be added from the gallery, and is readable in light, dark and tinted. A tick works while myPal is closed, stops the reminder, and the task is done when myPal opens.
+
 ### Found in step 2, for later steps
 - **Step 3:** plan the reminders again right after the update from 1.0.0, because the new app ignores the alarms the Kotlin app had set. Keep a reminder that came due while the phone was off, even if the user opens myPal before Android has reported the restart. Remove a task's notification when the task is completed inside myPal. Add quiet hours, the other kinds of reminders and time-zone changes.
 - **Step 4:** a tapped reminder opens its own task instead of the Plan tab. The temporary Checks screen goes away.
 - **Step 5:** sharing on Android.
-- **Step 6:** the user's own snooze time, the permission for exact alarms, myPal's own light or dark choice for widgets, and an answer on the export for people who move to a new iPhone.
+- **Step 6:** the user's own snooze time, the permission for exact alarms, myPal's own light or dark choice for widgets, the **Details on the lock screen** switch (on iPhone a row that opens iPhone's own setting; Android already follows what was chosen in 1.0.0), and an answer on the export for people who move to a new iPhone.
 - **Step 9:** Today in the other sizes and with its **+** button, and Quick capture, Mood and Workout on both phones.
 - **Step 10:** a smaller Android app. Expo's automatic removal of unused code (R8) is off, as in the Kotlin app, because it broke the start, and removed code that ticking in the widget and the AI engine need. It can go back on once Glance and LiteRT-LM have rules for it and all three are tested on a phone.
 
