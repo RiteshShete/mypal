@@ -19,11 +19,13 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run ios
+      - run: npm exec -c "sh scripts/ios.sh" # becomes "npm run ios" once it works here
       - run: |
           sleep 30
           xcrun simctl io booted screenshot today.png
           xcrun simctl spawn booted launchctl list | grep com.riteshshete.mypal
+          # the file that myPal writes for its widgets
+          find "$(xcrun simctl get_app_container booted com.riteshshete.mypal group.com.riteshshete.mypal)" -name today.json | grep .
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: older-xcode, path: today.png, if-no-files-found: ignore }
